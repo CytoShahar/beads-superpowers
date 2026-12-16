@@ -48,12 +48,16 @@ ln -s "$ROOT/hooks/session-start" "$bs/hooks\\session-start"
 check "session-start reached through a backslash path still reads the skill" "" \
     "$BASH_BIN" -c 'cd "$1" && exec "$2" "$3"' _ "$bs" "$BASH_BIN" 'hooks\session-start'
 
-# When cat is on PATH the JSON still goes through it (absorbs EPIPE on Windows, #1612).
+# The JSON is written without any external command: a cat on PATH is never used.
+# A closed stdout must still exit 0 with nothing on stderr (EPIPE, #1612).
 stub="$TMP/cat-stub"; marker="$TMP/cat-used"; mkdir -p "$stub"
 printf '#!%s\n: > "%s"\nexec /bin/cat "$@"\n' "$BASH_BIN" "$marker" > "$stub/cat"; chmod +x "$stub/cat"
 check "session-start with only cat on PATH injects the bootstrap" "$stub" "$BASH_BIN" "$HOOK"
-if [ -f "$marker" ]; then pass "session-start pipes its JSON through cat when cat is on PATH"
-else fail "session-start pipes its JSON through cat when cat is on PATH"; fi
+if [ -f "$marker" ]; then fail "session-start emits its JSON without running cat"
+else pass "session-start emits its JSON without running cat"; fi
+rc=0; err="$( { "$BASH_BIN" "$HOOK" >&-; } 2>&1 )" || rc=$?
+if [ "$rc" -eq 0 ] && [ -z "$err" ]; then pass "session-start with stdout closed exits 0 silently"
+else fail "session-start with stdout closed: exit $rc, stderr: $err"; fi
 
 [ "$fails" -eq 0 ] || { echo "STATUS: FAILED ($fails)"; exit 1; }
 echo "STATUS: PASSED"

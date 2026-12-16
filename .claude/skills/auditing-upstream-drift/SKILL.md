@@ -25,7 +25,7 @@ This is the quality gate for the beads-superpowers plugin. It verifies everythin
 
 | Source | Repository | Our Baseline | What We Track |
 |--------|-----------|-------------|---------------|
-| **Superpowers** | [obra/superpowers](https://github.com/obra/superpowers) | v7.0.0 | Skills content, new skills, hook structure, plugin manifest |
+| **Superpowers** | [obra/superpowers](https://github.com/obra/superpowers) | v7.1.0 | Skills content, new skills, hook structure, plugin manifest |
 | **Beads** | [gastownhall/beads](https://github.com/gastownhall/beads) | v1.1.2 | CLI commands, new features, bd prime format, deprecations |
 
 ## Known Deliberate Divergences
@@ -51,7 +51,7 @@ These shared skills intentionally differ from upstream superpowers. When Phase 5
 | **.pi/extensions/superpowers.ts** | appends composed beads context (`bd prime` exec) + `beads-superpowers:` bootstrap marker | bootstrap-only extension | beads context is the fork's reason to exist |
 | **test-driven-development** `spec-backed` floor | Fork-only design-artifact precondition before code | no design-artifact precondition | Do NOT file as "revert toward upstream" — it is the default-install design gate, pinned in `KERNEL_MAP` |
 | **.codex-plugin/marketplace.json** | ships it (version-synced mirror of .claude-plugin's) | no such file | kept deliberately for Codex marketplace flows |
-| **OpenCode plugin** | upstream's `.opencode/plugins/` file (v7.0.0, V1 + V2) as base + minimal beads graft (composer bootstrap, pointer fallback, compaction re-composition: V1 hook / V2 once per session when no user message survives); no V1/V2 tool-mapping injection | `superpowers.js` with a per-flavor tool-mapping block in the bootstrap | beads context is the fork's core; the tool mapping lives in `skills/using-superpowers/references/opencode-tools.md`; layout/mechanism otherwise upstream-verbatim |
+| **OpenCode plugin** | upstream's `.opencode/plugins/` file (v7.1.0, V1 + V2) as base + minimal beads graft (composer bootstrap, pointer fallback, compaction re-composition: V1 hook / V2 once per session when no user message survives); no V1/V2 tool-mapping injection | `superpowers.js` with a per-flavor tool-mapping block in the bootstrap | beads context is the fork's core; the tool mapping lives in `skills/using-superpowers/references/opencode-tools.md`; layout/mechanism otherwise upstream-verbatim |
 | **Antigravity logo** | `assets/antigravity-logo.png` rendered by stdlib-python `scripts/render-antigravity-logo.sh` from the banner hexagon mark | renders `superpowers-small.svg` with rsvg-convert | fork brand mark; no extra tool dependency |
 | **subagent-driven-development** (fix rounds) | fresh implementer dispatch every fix round | resume the implementer rounds 1–3, fresh one tier up at 4–5 | resume needs an addressable live subagent — most of our supported harnesses may lack it; fresh dispatch also strengthens external-signal verification and avoids the author defending their own defect (ADR-0064) |
 | **subagent-driven-development** (workspace) | SDD workspace, task briefs, and review packages live under `.internal/sdd/<plan-basename>/` (self-ignored) | `.superpowers/sdd/<plan-basename>/` | one canonical `.internal/` scratch root (spec 2026-06-30); upstream's per-plan workspace shape adopted, path not — do not revert the path on re-sync |
@@ -63,13 +63,20 @@ These shared skills intentionally differ from upstream superpowers. When Phase 5
 | **All shared skills** (guardrail heading) | guardrail sections are named `## Red Flags` | v6.2.0 renamed several to `## Common Rationalizations` (`using-git-worktrees`, `requesting-code-review`) | `## Red Flags` is a literal alternate in `scripts/check-guardrail-floor.sh`'s `PAT`; renaming a heading silently drops that skill's guardrail count and can trip — or worse, quietly relax — the floor. Adopt upstream's *rows*, keep our *heading*. Mark SKIP, not Conflict |
 | **brainstorming, writing-plans** (companion files) | not shipped — no `spec-document-reviewer-prompt.md` / `plan-document-reviewer-prompt.md`; brainstorming ships upstream's `builder-check-prompt.md` | upstream deleted both reviewer prompts (v6.4.2 writing-plans, v7.0.0 brainstorming — the builder check replaced the spec reviewer) | parity reached at v7.0.0; if Check 5.4 ever lists them again, upstream re-added them — re-assess, don't auto-copy |
 | **brainstorming** (builder check) | builder-check subagent is read-only (no file edits, no `bd`); the controller owns the session bead | builder check with no beads mention | subagents never touch beads (single-writer ledger); mark SKIP |
-| **brainstorming** (small change) | an approved small-change description is recorded on the session bead (`bd update --design`), and TDD's spec-backed floor accepts `Working from: bead <id>` | the small change lives in chat only | durable record survives compaction and feeds the spec-backed floor; mark SKIP |
+| **brainstorming** (change shown whole) | a change approved as shown, with no design doc, is recorded on a bead (`bd update --design`), and TDD's spec-backed floor accepts `Working from: bead <id>`. A small change gets upstream's short design doc (v7.1.0) | the change lives in chat only | durable record survives compaction and feeds the spec-backed floor; mark SKIP |
 | **executing-plans** | beads is the ledger: rulings via `bd note` on the epic; `task-start` records BASE on the task bead; `task-done` runs `bd close` with evidence instead of a `progress.md` line; deferred minors filed as beads; a declined Critical/Important finding becomes a `human`-labelled bead, a security finding is never declined | `progress.md` ledger + harness todos; the executor may rule that Critical/Important code stands | beads survives compaction and is shared with SDD, so either executor resumes the other's plan; descoping is the human's call (Production-Grade Doctrine); mark SKIP |
 | **subagent-driven-development** (rulings) | controller rules and records each as `bd note <epic> "Ruling: …"`; descoping, weakening correctness/security, or accepting material risk is a fifth stop class, asked as one batched question | controller rules on everything except four stop classes; ledger lines in `progress.md` | Production-Grade Doctrine: descoping authority is the human's; beads is the ledger; mark SKIP |
 | **subagent-driven-development** (nested controller) | harness-neutral `references/nested-controller.md`; `using-superpowers/references/claude-code-tools.md` adds only Claude Code spawn-depth mechanics and points to it | the procedure lives in `claude-code-tools.md` only | skills stay harness-neutral; stop-class and breaker items are relayed verbatim, never decided by either layer; mark SKIP |
 | **requesting-code-review** (declined to judge) | requester decides only clearly trivial lines (reason stated); anything else is filed as a bead and surfaced to the user | executor rules on every line | accepting a reasonable-user expectation as out of scope is a descoping call (Production-Grade Doctrine); mark SKIP |
 | **using-superpowers** `references/codex-tools.md` (fix rounds) | fresh implementer every round; `followup_task` resume not used | resume the implementer with `followup_task`, never dispatch fresh | follows the SDD fresh-implementer row (ADR-0064); mark SKIP |
 | **using-superpowers** `references/` (unsupported harnesses) | no `hermes-tools.md` / `muse-tools.md` | ships both (v6.3.0/v6.4.1) | Hermes and Muse are not among the fork's supported harnesses; re-assess if one is added; mark SKIP |
+| **brainstorming** (design doc) | document mechanics, builder check and the approval gate live in `references/design-doc.md`; Capture-gate routing in `references/capture.md` | all in `SKILL.md` | the fork's session bead, KB check and gates push `SKILL.md` past 20,000 bytes, where Claude Code cuts a skill it re-attaches after compaction (upstream #2481); mark SKIP |
+| **subagent-driven-development, executing-plans** (references) | upstream's v7.1.0 split, plus fork-only `parallel-batch.md` and `plan-beads.md` (shared by both executors); executing-plans also moves its final review out | `SKILL.md` + references, no parallel mode | same 20,000-byte cut; `tests/skills/test-skill-size.sh` enforces it; mark SKIP |
+| **subagent-driven-development** (minors) | Minor findings skip the fix loop, are noted on the epic, and are filed as beads at the final review | ledgered as `minor (deferred)` lines | beads is the ledger; mark SKIP |
+| **finishing-a-development-branch** (untracked files) | upstream's never-committed-files rule with `bd worktree remove` and `.internal/` scratch checks | `git worktree remove`, `.superpowers/` | follows the `bd worktree` and `.internal/` rows; mark SKIP |
+| **using-git-worktrees** (base check) | upstream's START_HEAD check, applied to `bd worktree create` | applied to native worktree tools | no native-tool path here; mark SKIP |
+| **hooks/session-start** | bash-only composer; exits quietly under zsh/sh | POSIX `sh` script, no forks (v7.1.0) | the fork's composer assembles beads context with bash features; re-assess if Windows start-up time becomes a complaint; mark SKIP |
+| **domain-modeling, grilling** (from mattpocock/skills) | existing glossary/ADR locations win, default ADR dir is `docs/decisions/`, user confirms each ADR; grilling's description leaves "grill me" to stress-test and records decisions on a bead | `GLOSSARY.md` + `docs/adr/` always; triggers on any "grill" phrase | one ADR location across the fork's skills; two skills must not compete for one trigger |
 | **diagnosing-superpowers** | issues searched/filed on DollarDill/beads-superpowers with label `bug` only; workspace `.internal/diagnosis/<id>/`; one diagnosis bead (subagents never touch beads); analysts also check beads usage (context injected, `bd` calls, todo tool or checklist used instead) | files on obra/superpowers with `bug` + `automated-issue-report`; workspace `~/.superpowers/diagnosing-superpowers/`; todo per step | the fork is the product repo, so its maintainers triage first; beads is the ledger; `.internal/` scratch convention; the fork lacks the upstream labels; mark SKIP |
 
 When a CHANGED skill from Phase 5 matches a row here, mark it **SKIP (deliberate divergence)** in the report — not drift.
@@ -136,7 +143,7 @@ git clone --depth 1 https://github.com/obra/superpowers.git /tmp/superpowers-ups
 **Check 5.1 — Version gap:**
 ```bash
 upstream_ver=$(grep '"version"' /tmp/superpowers-upstream/package.json | grep -o '[0-9.]*')
-echo "Upstream: v$upstream_ver | Our baseline: v7.0.0"
+echo "Upstream: v$upstream_ver | Our baseline: v7.1.0"
 ```
 
 **Check 5.2 — New skills in upstream:**
@@ -335,7 +342,7 @@ Write the report to `.internal/audits/YYYY-MM-DD-upstream-drift.md`:
 - Skill chain: PASS/FAIL
 
 ## Upstream Drift
-- Superpowers: vX.Y.Z (baseline v7.0.0) — N changes
+- Superpowers: vX.Y.Z (baseline v7.1.0) — N changes
 - Beads: vX.Y.Z (baseline v1.1.0) — N new features
 - New skills: N (action: copy/skip for each)
 - Changed skills: N (action: merge/conflict/skip for each)

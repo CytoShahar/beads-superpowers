@@ -50,10 +50,12 @@ Always create worktrees under `.worktrees/` in the project root:
 `bd worktree create` automatically adds the worktree path to `.gitignore` when inside the repo root. Verify as a safety net:
 
 ```bash
-git check-ignore -q <worktree-path> 2>/dev/null
+git check-ignore -q "<worktree-dir>/"
 ```
 
-**If NOT ignored** (edge case — `bd worktree create` should have handled this): add the path to `.gitignore` and commit.
+Skip this check when the directory is outside the repository (a path your instructions declare): `git check-ignore` exits 128 there.
+
+**If NOT ignored (exit 1)** (edge case — `bd worktree create` should have handled this): add the path to `.gitignore` and commit.
 
 ## Pre-Flight Checks
 
@@ -106,6 +108,8 @@ bd update <issue-id> --claim
 ### 1. Create Worktree with `bd worktree create`
 
 ```bash
+git rev-parse HEAD   # note it as <START_HEAD> for the base check below
+
 # Standard — creates worktree at .worktrees/<name> with matching branch
 bd worktree create .worktrees/<feature-name>
 
@@ -115,6 +119,20 @@ bd worktree create .worktrees/<feature-name> --branch <branch-name>
 # Then cd into it
 cd .worktrees/<feature-name>
 ```
+
+**Verify the base commit.** `bd worktree create` branches from the checkout you run it in, but confirm local unpushed commits (a just-written plan, say) came along. `<START_HEAD>` is `git rev-parse HEAD` in the original checkout, recorded before creating; skip this in a repository with no commit yet. In the new worktree:
+
+```bash
+if [ "$(git rev-parse HEAD)" != "<START_HEAD>" ]; then
+    if git merge-base --is-ancestor HEAD "<START_HEAD>"; then
+        git merge --ff-only "<START_HEAD>"
+    elif ! git merge-base --is-ancestor "<START_HEAD>" HEAD; then
+        echo "DIVERGED: worktree=$(git rev-parse --short HEAD) start=<START_HEAD>"
+    fi
+fi
+```
+
+If it prints `DIVERGED:` (or `git merge --ff-only` fails), stop and ask your human partner which commit to build on before resetting anything.
 
 **What `bd worktree create` does automatically:**
 1. Creates the git worktree with a new branch
@@ -134,7 +152,7 @@ if [ -f Cargo.toml ]; then cargo build; fi
 
 # Python
 if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-if [ -f pyproject.toml ]; then poetry install; fi
+if [ -f poetry.lock ] || grep -q '\[tool\.poetry\]' pyproject.toml 2>/dev/null; then poetry install; fi
 
 # Go
 if [ -f go.mod ]; then go mod download; fi
@@ -196,7 +214,7 @@ bd worktree remove .worktrees/<task-name>
 - All task worktrees branch from the same HEAD commit (created before any subagent commits)
 - After merge, run the full test suite on the epic worktree to catch integration issues
 
-**See also:** `beads-superpowers:subagent-driven-development` → Parallel Batch Mode section for the full orchestration flow.
+**See also:** `beads-superpowers:subagent-driven-development` → `references/parallel-batch.md` for the full orchestration flow.
 
 ## Quick Reference
 
@@ -210,6 +228,7 @@ bd worktree remove .worktrees/<task-name>
 | Parallel subagent work | Create one `bd worktree` per task, orchestrator manages lifecycle (max 5) |
 | Working across worktrees | `bd -C .worktrees/<name> ready` — run bd in a worktree without cd |
 | Permission error on worktree create | Sandbox blocks writes outside the repo — fall back to working in place; say so explicitly. If this fires during a parallel batch, run the remaining tasks sequentially — never parallel-dispatch into the shared tree |
+| Plan touches multiple repos | Create a matching worktree in each repo, same branch name |
 
 ## Example Workflow
 

@@ -23,6 +23,10 @@ final reviewer is the second pair of eyes.
 prove each step with a test you watched fail and then pass, and leave a
 record in beads that survives your own forgetting.
 
+**Never on main:** if you are on `main` or `master`, your first action is
+to create a branch for this plan (see Setup). No commit of this plan lands
+on main unless your human partner explicitly asked for main.
+
 **Narration:** between tool calls, narrate at most one short line — the
 beads record and the tool results carry the rest.
 
@@ -116,8 +120,17 @@ digraph process {
 
 Ensure the work happens in an isolated workspace: use
 beads-superpowers:using-git-worktrees to create one or verify the existing
-one. Never start implementation on a main/master branch without your human
-partner's explicit consent.
+one.
+
+**Branch before your first edit.** Run `git branch --show-current`. If it
+prints `main` or `master`, create a branch for this plan before touching
+any file (a worktree via beads-superpowers:using-git-worktrees, or at least
+`git switch -c <plan-file-basename>`), and make every commit there. This
+is not a stop: it needs no permission, so do it and keep going. Commit on
+main only when your human partner has said in so many words to work on
+main. "Execute the plan", "implement it" and "go ahead" are requests to do
+the work, not consent to put it on main. Name the branch in your final
+message.
 
 Read the plan once and note its context, Global Constraints and Review
 Focus. If the plan names a `Spec:`, read that too: the spec is the
@@ -139,41 +152,18 @@ markdown progress file or harness todos alongside it.
   even when your context no longer remembers making them. An
   `in_progress` bead's notes carry its `task-start` BASE. Trust beads and
   `git log` over your own recollection.
-- **Fresh start:** create the epic, then import the child tasks as JSONL:
-
-   ```bash
-   # 1. Create the epic (→ note its id):
-   bd create "Epic: <plan-name>" -t epic -p 2 -d "<goal>
-
-## Success Criteria
-- <measurable outcome from the plan's Goal>"
-
-   # 2. Author the tasks as JSONL — one issue per line, id OMITTED (auto-assigned;
-   #    a supplied colliding id would overwrite that bead and reset its omitted fields).
-   #    Parent each to the epic; embed the bd lint-required '## Acceptance Criteria' in
-   #    'description' (or the 'acceptance_criteria' field). Read `bd import --help` on
-   #    first use; `bd export <id>` round-trips a real bead as a schema template.
-   cat <<'EOF' | bd import -
-{"title":"Task 1: <title>","issue_type":"task","priority":2,"description":"<summary>\n\n## Acceptance Criteria\n- <outcome>","dependencies":[{"depends_on_id":"<epic-id>","type":"parent-child"}]}
-{"title":"Task 2: <title>","issue_type":"task","priority":2,"description":"<summary>\n\n## Acceptance Criteria\n- <outcome>","dependencies":[{"depends_on_id":"<epic-id>","type":"parent-child"}]}
-EOF
-   ```
-
-   Confirm the import output shows no `Skipped dependency` (a dep to a missing target is skipped, not rolled back). `bd lint` requires `## Success Criteria` in the epic's description and `## Acceptance Criteria` in each task's — embed them as above. Keep the `Task N:` title prefix: it is how a bead maps back to its plan task.
-
-   > **Wire task ordering (`blocks`) after the import.** `parent-child` rides the import, but inter-task `blocks` deps do not (children's ids are auto-assigned, so siblings can't reference each other in one file). Capture the ids **scoped to the parent** (a title grep collides with old beads), then wire ordering atomically:
-   > ```bash
-   > bd ready --parent <epic-id> --json   # → the child task ids
-   > printf 'dep add <task-2-id> <task-1-id> blocks\n' | bd batch
-   > ```
-   > Note: `bd batch create` does not support `--description`/`--parent`/`--acceptance` — that is why task *creation* uses `bd import`, not `bd batch`.
+- **Fresh start:** create the epic (`bd create "Epic: <plan-name>" -t epic`)
+  and import one child task per plan task (`bd import -`), then wire the
+  ordering. Follow [plan-beads.md](../subagent-driven-development/references/plan-beads.md)
+  exactly: it has the JSONL shape, the sections `bd lint` requires, and how
+  to add `blocks` deps.
 
 ### Workspace
 
 Briefs, test logs and review packages are scratch, shared with
 beads-superpowers:subagent-driven-development so a plan can change
 executors mid-flight: `bash ../subagent-driven-development/scripts/sdd-workspace PLAN_FILE`
-prints the plan's self-ignored directory (`.internal/sdd/<plan-basename>/`).
+(by its absolute path, from the working tree you're executing in) prints the plan's self-ignored directory (`.internal/sdd/<plan-basename>/`).
 Another plan's directory is never yours to read or write. `git clean -fdx`
 destroys it; nothing in it is the record — beads and git are.
 
@@ -205,7 +195,7 @@ in the workspace and read its tail; read a brief, not the whole plan.
 ### 1. Take the task
 
 1. Get and claim the next task in one call: `bd ready --parent <epic-id> --claim` (use `bd ready --explain` to see dependency reasoning if task ordering is unclear).
-2. Run `bash scripts/task-start PLAN_FILE N <task-id>` (this skill's `scripts/`; N from the bead's `Task N:` title). It prints the brief path and BASE — the commit the task's range is cut from — and notes BASE on the bead. Read the brief for every task, including ones you remember from setup: what you remember is a summary, the brief has the exact values, signatures, and test cases.
+2. Run this skill's `bash scripts/task-start PLAN_FILE N <task-id>` by its absolute path, from the working tree you're executing in (N from the bead's `Task N:` title). It prints the brief path and BASE — the commit the task's range is cut from — and notes BASE on the bead. Read the brief for every task, including ones you remember from setup: what you remember is a summary, the brief has the exact values, signatures, and test cases.
 3. **Check description quality:** if the claimed bead and its brief are a bare title with no actionable steps, STOP — the task is claimed, so flag it (`bd label add <task-id> human`) so it doesn't dangle in-progress, and surface what is missing.
 
 > **`--claim` consent boundary.** This skill's autonomous take-next / batch-dispatch flow is the one place `bd ready --claim` is legitimate. That autonomous `--claim` is FORBIDDEN wherever the user picks the work (orientation, brainstorming, session close) — the consent gate binds even when this skill is not loaded.
@@ -246,7 +236,8 @@ session — not inferred from the diff looking right:
 - Every test the brief names exists and ran in this task, and you read
   the output.
 - The final test run for the task passed — `task-done` is that run, and it
-  writes the command and result into the close reason.
+  writes the command, exit status, last output line, and log filename into
+  the close reason.
 - Every `Expected:` line in the brief was compared against real output.
 - Every deviation from the brief has a `Ruling:` note on the epic.
 
@@ -256,96 +247,37 @@ finish it.
 
 ### 4. Complete the task
 
-Run `bash scripts/task-done PLAN_FILE N <task-id> BASE -- <test command>`
-with the project's test command the brief names for the whole task. It
+Run this skill's `bash scripts/task-done PLAN_FILE N <task-id> BASE -- <test command>`
+by its absolute path, from the working tree you're executing in, with the
+project's test command the brief names for the whole task. It
 runs the tests, keeps the full output in the workspace, prints the tail,
 and — only if they pass — closes the bead with the evidence:
 
-`Completed: commits <base7>..<head7>, tests: <command> → <last output line>`
+`Completed: commits <base7>..<head7>, tests: <command> → exit 0 — <last output line> (log: task-<N>-tests.log)`
 
 A failing run closes nothing; the task is not complete. A passing command
-that prints nothing records `→ (no output)`. Check `bd epic status <epic-id>`
+that prints nothing records `exit 0 (no output)`. Check `bd epic status <epic-id>`
 when you want the overall picture, then take the next task.
 
 ### Blockers
 
-When one of the stops above hits, classify it and act:
+When one of the stops above hits, classify it:
 
-| Blocker type | Action | Command |
-|---|---|---|
-| **Time-based** (waiting on deploy, external process) | Defer the task for later | `bd defer <task-id> --until="<date>"` |
-| **Missing work** (prerequisite not built yet) | Create the missing task and wire dependency | `bd create "Missing: <title>" -t task --parent <epic-id>` then `bd dep add <blocked-id> <new-id>` |
-| **Human decision needed** (cut/weaken a requirement, destructive or security-sensitive step, unguessable plan) | Flag for human input and ask | `bd label add <task-id> human` |
+- **Time-based** (a deploy, an external process): `bd defer <task-id> --until="<date>"`
+- **Missing work:** `bd create "Missing: <title>" -t task --parent <epic-id>`, then `bd dep add <blocked-id> <new-id>`
+- **Human decision** (cut or weaken a requirement, destructive or security-sensitive step, unguessable plan): `bd label add <task-id> human`, and ask
 
 > **Discovered-work bead stamp:** `bd create "[spec] <title>" -t task --parent <epic-id> --notes "Severity:/Confidence:/Evidence:"` — see `verification-before-completion` → Agent-Filed Bead Discipline.
 
 ## Final Review
 
-Run `bash ../subagent-driven-development/scripts/review-package PLAN_FILE MERGE_BASE HEAD`
-(MERGE_BASE = the commit the branch started from, e.g.
-`git merge-base main HEAD`) and review from the file it prints.
-
-**With a subagent tool:** dispatch the reviewer on the most capable
-available model — the whole-branch review is a judgment task — using
-beads-superpowers:requesting-code-review's
-[code-reviewer.md](../requesting-code-review/code-reviewer.md), with the
-package path, the plan and spec paths, the plan's Review Focus section
-verbatim if it has one (the input classes and failure modes the plan's
-tests do not exercise — the reviewer checks each deliberately), and the
-epic's `Ruling:` notes so it can weigh the calls
-you made. Specify the model explicitly; an omitted model inherits the
-session's, which may not be the most capable. This is the one fresh
-context the whole run buys. Do not skip it, and do not replace it with
-your own read of the diff.
-
-**Without a subagent tool:** read code-reviewer.md and perform that review
-yourself against the package, as a separate pass after the last task
-closes. Note `Final review: self-review (no subagent tool)` on the epic,
-and say so in your final message: a self-review by the author is weaker
-than a fresh reviewer, and your human partner decides whether that is
-enough before merge.
-
-Sort the findings before you act on any of them. The reviewer's severity
-labels are advice; re-grade first, by effect: the spec is a vision
-document, and a finding's grade is what a reasonable person using this
-software gets if it ships, not whether the spec names the input that
-triggers it. Re-grading may raise a severity, never lower a security
-finding. Its "Declined to judge" list is yours too: each line is a ruling
-you make and note on the epic, exactly like a plan conflict. Then:
-
-- **Critical and Important** enter the fix pass.
-- **Minor** is filed as a bead, never silently dropped:
-  `bd create "[review] <one-liner>" -t task --parent <epic-id> --notes "Severity: minor/Confidence:/Evidence:"`,
-  and listed in your final message under "Deferred minors". Minors never
-  enter the fix pass, and never become rulings.
-
-Fix the Critical and Important findings yourself — you are the
-implementer here — in ONE pass. Each fix is verified by TDD, not by a
-second reviewer: write the test that reproduces the finding, watch it
-fail, make it pass, then run the whole suite. Note each on the epic:
-`Final: fixed <finding> — <test name> RED→GREEN, suite <N>/<N>`. A fix
-without a test that failed first is not verified; a suite that is not
-green after the pass means the pass is not over. Do not dispatch a
-re-review: the covering tests answer "addressed" and the green suite
-answers "broke nothing".
-
-A Critical or Important finding you believe should not be fixed is not
-yours to waive: file it as a bead labelled `human` with your reasoning and
-surface it — your human partner decides. A security finding is never
-declined. There is no second fix pass.
-
-## Finish
-
-Before you delete anything, collect every `Ruling:` note from the epic
-(`bd show <epic-id>` — preflight, mid-plan and final rulings alike) into
-your final message under "Rulings I made", in the order you made them, each with what it costs if wrong; every filed minor under "Deferred
-minors"; and every `human`-labelled finding. These lists are exhaustive.
-Your final message is where the decisions you took on your human
-partner's behalf reach them.
-
-When the final review is clean and its fixes are committed, delete this
-plan's workspace directory — beads and git history are the record. Sibling
-directories belong to other plans; leave them alone.
+When every task bead is closed, read
+[references/final-review.md](references/final-review.md) and follow it, even
+if you read it earlier: it runs the plan's closing sections, the one
+fresh-context review of the whole branch (most capable model; do not skip it
+or replace it with your own read), the re-grade, the single fix pass with a
+RED→GREEN test per fix, and the "Rulings I made" and "Deferred minors" lists
+your final message must carry. A security finding is never declined.
 
 Announce: "I'm using the finishing-a-development-branch skill to complete this work."
 
@@ -357,6 +289,7 @@ Announce: "I'm using the finishing-a-development-branch skill to complete this w
 
 | Excuse | Reality |
 |--------|---------|
+| "They said implement it, and the repo is on main, so main is fine" | The request is to do the work, not where to put it. Branch first; they merge when they're ready. |
 | "I remember what Task N says" | You remember a summary. The brief has the exact values. Read it. |
 | "The plan's code is right, skip watching the test fail" | A test you never saw fail proves nothing. It is one step. Run it. |
 | "I'll run the full suite at the end instead of per step" | Per-step runs are how you learn which step broke it. The end-of-task run is the contract, not a substitute. |
@@ -378,39 +311,3 @@ Announce: "I'm using the finishing-a-development-branch skill to complete this w
 bd remember "<kind>: <durable, evidence-backed insight>"   # kind: lesson / pattern / design / root-cause / research
 ```
 
-## Example Workflow
-
-```
-You: I'm using the executing-plans skill to implement this plan.
-
-[Worktree verified; plan read: .internal/plans/feature-plan.md; Spec: read]
-[Epic bd-a1 created; Tasks 1-2 imported as bd-a1.1, bd-a1.2; ordering wired]
-[Pre-flight: 1 shared-interface row, clean → bd note bd-a1]
-
-Task 1: Hook installation script
-[bd ready --parent bd-a1 --claim → bd-a1.1]
-[bash scripts/task-start plan 1 bd-a1.1 → brief read; BASE a1b2c3d]
-[Step 2: run failing test — FAIL: install_hook not defined. Matches Expected.]
-[Steps 3-5: implement, PASS 1/1, commit d4e5f6a]
-[bash scripts/task-done plan 1 bd-a1.1 a1b2c3d -- npm test
- → closed bd-a1.1: Completed: commits a1b2c3d..d4e5f6a, tests: npm test → 14/14 pass]
-
-Task 2: Recovery modes
-[claim bd-a1.2; task-start → BASE d4e5f6a]
-[Step 2: FAIL on an import error: Task 1 produces installHook, brief consumes install_hook]
-[bd note bd-a1 "Task 2: Ruling: install_hook → installHook — matches Task 1 Produces — cost if wrong: one rename"]
-[Steps 3-5; commit b7c8d9e; task-done → closed bd-a1.2]
-
-[review-package plan MERGE_BASE HEAD; code-reviewer dispatched on the most capable model]
-Reviewer: One Important (progress interval hardcoded). One Minor.
-[Minor → bd create "[review] README lacks usage example" --parent bd-a1 ...]
-[Fix: test_progress_interval_configurable RED → GREEN; suite 15/15; commit; bd note bd-a1 "Final: fixed …"]
-
-Rulings I made:
-- Task 2: install_hook → installHook (cost if wrong: one rename)
-Deferred minors:
-- bd-a1.3 README lacks a usage example
-
-[Delete this plan's workspace]
-Using beads-superpowers:finishing-a-development-branch.
-```

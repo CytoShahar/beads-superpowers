@@ -12,7 +12,6 @@ Dispatch a code reviewer subagent to catch issues before they cascade. The revie
 ## When to Request Review
 
 **Mandatory:**
-- After each task in subagent-driven development
 - After completing major feature
 - Before merge to main
 
@@ -20,6 +19,8 @@ Dispatch a code reviewer subagent to catch issues before they cascade. The revie
 - When stuck (fresh perspective)
 - Before refactoring (baseline check)
 - After fixing complex bug
+
+**Executing a plan?** beads-superpowers:subagent-driven-development reviews each task with its own task reviewer, and both it and beads-superpowers:executing-plans end with one whole-branch review using [code-reviewer.md](code-reviewer.md). Follow their review steps; don't add a review of your own after each task.
 
 ## How to Request
 
@@ -46,39 +47,11 @@ Dispatch a `general-purpose` subagent, filling the template at [code-reviewer.md
 - Push back if reviewer is wrong (with reasoning)
 - Decide each **Declined to judge** line — never drop one silently. Dismiss or fix only a clearly trivial line, with the reason stated; file anything else as a bead (`bd create`, stamped per Agent-Filed Bead Discipline) and surface it to the user. Accepting or deferring a behavior a reasonable user would expect is a descoping call, and descoping authority is the human's (Production-Grade Doctrine).
 
-## Example
-
-```
-[Just completed Task 2: Add verification function]
-
-You: Let me request code review before proceeding.
-
-BASE_SHA=$(git log --oneline | grep "Task 1" | head -1 | cut -d' ' -f1)
-HEAD_SHA=$(git rev-parse HEAD)
-
-[Dispatch code reviewer subagent via code-reviewer.md template]
-  WHAT_WAS_IMPLEMENTED: Verification and repair functions for conversation index
-  PLAN_OR_REQUIREMENTS: Task 2 from .internal/plans/deployment-plan.md
-  BASE_SHA: a7981ec
-  HEAD_SHA: 3df7661
-  DESCRIPTION: Added verifyIndex() and repairIndex() with 4 issue types
-
-[Subagent returns]:
-  Strengths: Clean architecture, real tests
-  Issues:
-    Important: Missing progress indicators
-    Minor: Magic number (100) for reporting interval
-  Assessment: Ready to proceed
-
-You: [Fix progress indicators]
-[Continue to Task 3]
-```
-
 ## Integration
 
 **Used by:**
-- **subagent-driven-development** — review after EACH task; catch issues before they compound; fix before moving to next task
-- **executing-plans** — review after each task or at natural checkpoints
+- **subagent-driven-development** — the final whole-branch review. Its task reviewer already gives both verdicts after each task; do not add a second per-task review
+- **executing-plans** — the one fresh-context review of the whole branch, after the last task
 - **Ad-hoc review** — before merge or when stuck
 
 **Pairs with:**

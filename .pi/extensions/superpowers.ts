@@ -13,26 +13,30 @@ const skillsDir = resolve(packageRoot, "skills");
 const bootstrapSkillPath = resolve(skillsDir, "using-superpowers", "SKILL.md");
 
 let cachedBootstrap: string | null | undefined;
+// `bd prime` output for the current session. The bootstrap goes into every
+// provider request, so run bd once per session (and again after compaction),
+// not once per request; a stable prefix also keeps the prompt cache warm.
+let cachedBeads: string | undefined;
 
 export default function superpowersPiExtension(pi: ExtensionAPI) {
 	let injectBootstrap = true;
-
-	pi.on("resources_discover", async () => ({
-		skillPaths: [skillsDir],
-	}));
+	let bootstrapTimestamp = Date.now();
 
 	pi.on("session_start", async () => {
 		injectBootstrap = true;
+		bootstrapTimestamp = Date.now();
+		cachedBeads = undefined;
 	});
 
 	pi.on("session_compact", async () => {
 		injectBootstrap = true;
+		bootstrapTimestamp = Date.now();
+		cachedBeads = undefined;
 	});
 
-	pi.on("agent_end", async () => {
-		injectBootstrap = false;
-	});
-
+	// Messages returned from a context handler are sent to the provider but never
+	// written to session history, so the bootstrap has to be injected into every
+	// provider request, on every prompt, for the whole session.
 	pi.on("context", async (event) => {
 		if (!injectBootstrap) return;
 		if (event.messages.some(messageContainsBootstrap)) return;
@@ -43,7 +47,7 @@ export default function superpowersPiExtension(pi: ExtensionAPI) {
 		const bootstrapMessage = {
 			role: "user" as const,
 			content: [{ type: "text" as const, text: bootstrap }],
-			timestamp: Date.now(),
+			timestamp: bootstrapTimestamp,
 		};
 
 		const insertAt = firstNonCompactionSummaryIndex(event.messages);
@@ -80,12 +84,14 @@ ${piToolMapping()}
 
 	if (!cachedBootstrap) return null;
 
-	let beads = "";
-	try {
-		beads = execSync("bd prime 2>/dev/null", { encoding: "utf8", timeout: 10000 });
-	} catch { /* bd absent or not a beads workspace */ }
+	if (cachedBeads === undefined) {
+		cachedBeads = "";
+		try {
+			cachedBeads = execSync("bd prime 2>/dev/null", { encoding: "utf8", timeout: 10000 });
+		} catch { /* bd absent or not a beads workspace */ }
+	}
 
-	return cachedBootstrap + (beads ? `\n<beads-context>\n${beads}\n</beads-context>` : "");
+	return cachedBootstrap + (cachedBeads ? `\n<beads-context>\n${cachedBeads}\n</beads-context>` : "");
 }
 
 function stripFrontmatter(content: string): string {
@@ -102,7 +108,7 @@ Pi's built-in coding tools are lowercase: \`read\`, \`write\`, \`edit\`, \`bash\
 
 Pi does not ship a standard subagent tool. If a subagent tool such as \`subagent\` from \`pi-subagents\` is available, use it for Superpowers subagent workflows. If no subagent tool is available, do the work in this session or explain the missing capability instead of inventing \`Task\` calls.
 
-Pi does not ship a standard task-list tool. If an installed todo/task tool is available, use it. Otherwise track work in plan files or a repo-local \`TODO.md\` when task tracking is needed. Treat older \`TodoWrite\` references as this task-tracking action.`;
+Track all work with the \`bd\` (beads) CLI through \`bash\`, never with a todo tool or a markdown TODO file.`;
 }
 
 function messageContainsBootstrap(message: unknown): boolean {

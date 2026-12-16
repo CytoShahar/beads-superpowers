@@ -4,6 +4,10 @@
 # If bd prime is already registered as a hook elsewhere (e.g. bd setup claude),
 # we skip our bd prime call to avoid duplicate context injection.
 
+# run-hook.cmd can fall back to zsh or sh when no bash is found. The composer
+# below needs bash, so leave quietly rather than print a startup error.
+[ -n "${BASH_VERSION:-}" ] || exit 0
+
 set -euo pipefail
 
 # Determine plugin root directory.
@@ -317,19 +321,17 @@ fi
 # on every hook invocation; plugin-channel invocations also get CLAUDE_PLUGIN_ROOT).
 # Copilot CLI (v1.0.11+) and others expect additionalContext (top-level, SDK standard).
 #
-# emit_json pipes printf through `cat` when cat is on PATH, to absorb EPIPE
-# on Windows: the harness can close the hook's stdout before printf finishes,
-# and Git Bash's printf reports that EPIPE as "printf: write error: Permission
-# denied", which set -euo pipefail lets escape as a startup diagnostic
-# (upstream #1612). When PATH is broken and cat can't be found (upstream
-# #2310), it falls back to printf alone so context still gets injected.
+# emit_json absorbs EPIPE without a pipe through `cat`. On Windows + Git Bash
+# the harness can close the hook's stdout before printf finishes, and printf
+# reports that as "write error: Permission denied", which set -e would let
+# escape as a startup diagnostic every session (upstream #1612). SIGPIPE is
+# ignored so other platforms see the same error instead of a signal; the
+# message is dropped and the status ignored. No external command is involved,
+# so a broken PATH (upstream #2310) changes nothing.
 emit_json() {
+  trap '' PIPE
   # shellcheck disable=SC2059 # every caller passes a literal format string
-  if command -v cat >/dev/null 2>&1; then
-    printf "$@" | cat
-  else
-    printf "$@"
-  fi
+  printf "$@" 2>/dev/null || true
 }
 if [ "$BSP_EMIT_PLAIN" = "1" ]; then
   printf '%s\n' "$session_context_raw"

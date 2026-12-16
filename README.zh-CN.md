@@ -86,6 +86,9 @@ bd init                               # 2. Bootstrap the Dolt database for this 
 |------|------|
 | `brainstorming` | 写代码前的苏格拉底式设计会话——产出一份已获批准的规格说明 |
 | `stress-test` | 对设计与计划进行对抗性审问，并提供推荐答案 |
+| `grill-with-docs` | 逐轮访谈，并在你做出决定时同步写入术语表与 ADR（由你手动调用） |
+| `grilling` | 访谈本身——逐一理清每个未决的决策，并为每个问题给出推荐答案 |
+| `domain-modeling` | 明确项目术语的含义，并保持术语表与 ADR 为最新 |
 | `writing-plans` | 拆解为小任务的计划——每项任务都作为 `bd` bead 追踪 |
 
 ### 执行
@@ -288,7 +291,7 @@ curl -fsSL https://raw.githubusercontent.com/DollarDill/beads-superpowers/main/i
 部分技能改编自：
 
 - **Garry Tan** — `document-release`，改编自 [garrytan/gstack](https://github.com/garrytan/gstack/tree/main/document-release)
-- **Matt Pocock** — `stress-test`，源自 [skills/grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md)；`session-handoff`，源自 [skills/handoff](https://github.com/mattpocock/skills/blob/main/skills/productivity/handoff/SKILL.md)
+- **Matt Pocock** — `stress-test`，源自 [skills/grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md)；`session-handoff`，源自 [skills/handoff](https://github.com/mattpocock/skills/blob/main/skills/productivity/handoff/SKILL.md)；`grill-with-docs`，源自 [skills/grill-with-docs](https://github.com/mattpocock/skills/blob/main/skills/engineering/grill-with-docs/SKILL.md)、`grilling`，源自 [skills/grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md)、`domain-modeling`，源自 [skills/domain-modeling](https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/SKILL.md)（MIT）
 - **Ivan Neustroev（"Anbeeld"）** — `write-documentation` 背后的写作体系，改编自 [WRITING.md](https://github.com/Anbeeld/WRITING.md)（MIT）
 
 ## 许可证

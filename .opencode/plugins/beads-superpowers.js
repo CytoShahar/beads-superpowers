@@ -1,7 +1,7 @@
 /**
  * beads-superpowers plugin for OpenCode.ai
  *
- * Upstream-parity base: obra/superpowers .opencode/plugins/superpowers.js (v7.0.0)
+ * Upstream-parity base: obra/superpowers .opencode/plugins/superpowers.js (v7.1.0)
  * — dual-compatible with OpenCode V1 and V2 (2.0.4+):
  *   V1 (opencode 1.x): named export BeadsSuperpowersPlugin — config hook for
  *     skills registration, experimental.chat.messages.transform for the
@@ -83,16 +83,21 @@ const extractAndStripFrontmatter = (content) => {
 // undefined = not yet loaded; a string = cached payload (composed or pointer).
 let _bootstrapCache = undefined;
 
+// Opening of every injected bootstrap part (composed or pointer fallback). The
+// already-injected guards match it at the start of a part, so a prompt that
+// merely mentions the tag (upstream #2197) is not mistaken for the bootstrap.
+const BOOTSTRAP_START = /^<EXTREMELY_IMPORTANT>\s*\n(You have )?beads-superpowers/;
+
 // Exec the canonical composer. Returns null on failure OR on the composer's
-// event-dedup yielding an empty rapid re-run — a real payload always carries
-// the <EXTREMELY_IMPORTANT> injection marker.
+// event-dedup yielding an empty rapid re-run — a real payload always opens
+// with the injection marker.
 const composeBootstrap = () => {
   try {
     const text = execSync(
       `"${path.join(packageRoot, 'hooks/session-start')}" --emit-plain 2>/dev/null`,
       { encoding: 'utf8', timeout: 10000 }
     ).trim();
-    return text.includes('EXTREMELY_IMPORTANT') ? text : null;
+    return BOOTSTRAP_START.test(text) ? text : null;
   } catch {
     return null;
   }
@@ -227,7 +232,7 @@ export const BeadsSuperpowersPlugin = async ({ client, directory }) => {
       if (!bootstrap || !output.messages.length) return;
       const firstUser = output.messages.find(m => m.info.role === 'user');
       if (!firstUser || !firstUser.parts.length) return;
-      if (firstUser.parts.some(p => p.type === 'text' && p.text.includes('EXTREMELY_IMPORTANT'))) return;
+      if (firstUser.parts.some(p => p.type === 'text' && BOOTSTRAP_START.test(p.text))) return;
 
       // #2160: V1 passes no input to this hook, so take the sessionID from the
       // message record itself.
@@ -256,8 +261,11 @@ export const BeadsSuperpowersPlugin = async ({ client, directory }) => {
  *    ctx.skill.transform((draft) => draft.add(info)) — OpenCode 2.0.4 contract
  *    { id, name, description?, path, content } (`path`, renamed from
  *    `location` in v2.0.4).
- * 2. Injects the bootstrap via ctx.session.hook("context"), the V2 equivalent
- *    of V1's experimental.chat.messages.transform.
+ * 2. Injects the bootstrap via ctx.session.hook on `context`, `compaction` and
+ *    `generate`, the V2 equivalents of V1's
+ *    experimental.chat.messages.transform. Skipping one makes that request
+ *    diverge from the cached prefix at the first user message, which forces a
+ *    cold re-prefill of the whole session (upstream #2391).
  */
 async function setup(ctx) {
   // V1 also invokes default.setup, with a ctx lacking the skill/session
@@ -301,44 +309,47 @@ async function setup(ctx) {
     console.error('[beads-superpowers] skill registration failed:', err);
   }
 
-  // 2. Inject bootstrap into first user message via V2 session context hook
-  try {
-    await ctx.session.hook('context', async (event) => {
-      try {
-        if (!event.messages || !event.messages.length) return;
-        const firstUser = event.messages.find(m => m.role === 'user');
-        if (firstUser && (!firstUser.content || !firstUser.content.length)) return;
-        if (firstUser?.content.some(p => p.type === 'text' && p.text && p.text.includes('EXTREMELY_IMPORTANT'))) return;
+  // 2. Inject bootstrap into first user message via the V2 session hooks
+  const injectBootstrap = async (event) => {
+    try {
+      if (!event.messages || !event.messages.length) return;
+      const firstUser = event.messages.find(m => m.role === 'user');
+      if (firstUser && (!firstUser.content || !firstUser.content.length)) return;
+      if (firstUser?.content.some(p => p.type === 'text' && p.text && BOOTSTRAP_START.test(p.text))) return;
 
-        // #2160: skip the controller bootstrap in task subagent (child) sessions.
-        if (typeof ctx.session.get === 'function' && await isChildSession(
-          (id) => ctx.session.get({ sessionID: id }),
-          event.sessionID,
-        )) return;
+      // #2160: skip the controller bootstrap in task subagent (child) sessions.
+      if (typeof ctx.session.get === 'function' && await isChildSession(
+        (id) => ctx.session.get({ sessionID: id }),
+        event.sessionID,
+      )) return;
 
-        // Fork graft: native compaction removed every user message — re-compose
-        // the beads context once for this session before re-injecting.
-        if (!firstUser && event.sessionID && !_refreshedSessions.has(event.sessionID)) {
-          _remember(_refreshedSessions, event.sessionID, true);
-          refreshBootstrap();
-        }
-        const bootstrap = getBootstrapContent();
-        if (!bootstrap) return;
-
-        // Native compaction can leave only an opaque checkpoint. Keep it
-        // intact and append the transient bootstrap as a user message.
-        if (firstUser) {
-          firstUser.content.unshift({ type: 'text', text: bootstrap });
-        } else {
-          event.messages.push({ role: 'user', content: [{ type: 'text', text: bootstrap }] });
-        }
-      } catch (err) {
-        // Never let hook callback errors break the request pipeline.
-        console.error('[beads-superpowers] context hook failed:', err);
+      // Fork graft: native compaction removed every user message — re-compose
+      // the beads context once for this session before re-injecting.
+      if (!firstUser && event.sessionID && !_refreshedSessions.has(event.sessionID)) {
+        _remember(_refreshedSessions, event.sessionID, true);
+        refreshBootstrap();
       }
-    });
-  } catch (err) {
-    console.error('[beads-superpowers] session hook registration failed:', err);
+      const bootstrap = getBootstrapContent();
+      if (!bootstrap) return;
+
+      // Native compaction can leave only an opaque checkpoint. Keep it
+      // intact and append the transient bootstrap as a user message.
+      if (firstUser) {
+        firstUser.content.unshift({ type: 'text', text: bootstrap });
+      } else {
+        event.messages.push({ role: 'user', content: [{ type: 'text', text: bootstrap }] });
+      }
+    } catch (err) {
+      // Never let hook callback errors break the request pipeline.
+      console.error('[beads-superpowers] session hook failed:', err);
+    }
+  };
+  for (const hookName of ['context', 'compaction', 'generate']) {
+    try {
+      await ctx.session.hook(hookName, injectBootstrap);
+    } catch (err) {
+      console.error(`[beads-superpowers] session hook registration failed (${hookName}):`, err);
+    }
   }
 }
 
