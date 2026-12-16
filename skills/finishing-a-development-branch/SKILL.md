@@ -11,6 +11,21 @@ description: Use when implementation is complete, all tests pass, and you need t
 
 **Announce at start:** "I'm using the finishing-a-development-branch skill to complete this work."
 
+## Never-committed files are not yours to delete
+
+A file in a worktree that was never committed (anything `git status
+--porcelain` lists) exists nowhere else: not on any branch, not in git
+history, not recoverable. Do not delete it yourself, by any route: no
+`rm`, no `git clean`, no `git stash`, no `git checkout`/`git restore`, no
+`bd worktree remove --force`. "Clean up", "remove the worktree" and
+"delete the branch" do not cover these files. Only your human partner's
+answer about these specific files does.
+
+If you ask and get no answer (the question is skipped, the session is
+non-interactive, or they don't reply), the answer is **keep them**: leave
+the files and their worktree in place, finish the rest of the work, and
+end your turn with the file list and the question.
+
 ## The Process
 
 ### Step 1: Verify Tests
@@ -63,6 +78,30 @@ WORKTREE_PATH=$(git rev-parse --show-toplevel)
 | Normal repo | `IS_WORKTREE=no`, `IS_DETACHED=no` | Full 3 options |
 | Named-branch worktree | `IS_WORKTREE=yes`, `IS_DETACHED=no` | Full 3 options |
 | Detached HEAD | `IS_DETACHED=yes` | Reduced 2 options (no "Merge locally") |
+
+If `IS_WORKTREE=yes`, list files that exist only in this worktree:
+
+```bash
+git status --porcelain -uall
+```
+
+If it prints anything, the worktree cannot be cleaned up until your human
+partner decides what happens to those files (see Step 6). Tests and the
+chosen integration can still go ahead.
+
+Our own plan workspaces and persisted brainstorm sessions ignore
+themselves, so `git status` omits them and Step 6's `bd worktree remove`
+deletes them without refusing. From the top of the worktree, check for
+surviving directories there too:
+
+```bash
+find .internal/sdd .internal/brainstorm -mindepth 1 -maxdepth 1 -type d 2>/dev/null || true
+```
+
+Each printed directory (an unfinished or sibling plan workspace, or a
+persisted `--project-dir` brainstorm session) counts alongside the
+`git status` listing above and stops cleanup until your human partner
+decides (see Step 6).
 
 ### Step 3: Determine Base Branch
 
@@ -184,18 +223,18 @@ case "$REMOTE_URL" in
 EOF
 )" ;;
   *gitlab*)
-    glab mr create --title "<title>" --description "$(cat <<'EOF'
-## Summary
-<2-3 bullets of what changed>
-
-## Test Plan
-- [ ] <verification steps>
-EOF
-)" ;;
+    glab mr create --title "<title>" --description "<same body as above>" ;;
   *)
     echo "Branch pushed to origin. Open a PR/MR via your forge's web UI or CLI." ;;
 esac
 ```
+
+Follow the repo's PR template and conventions if present, and report the URL to your human partner.
+
+If a plan executor's final message listed deferred minors or open
+findings, copy those lines into the PR description under
+"Deferred items": that is where your human partner reviews, and it
+outlives the session.
 
 Keep the worktree — PR feedback gets fixed there, so it stays until the work lands.
 
@@ -240,8 +279,15 @@ git branch -D <feature-branch>
 
 `GIT_DIR == GIT_COMMON` means a normal repo with no worktree to clean up — done. Otherwise check provenance before removing, using the `WORKTREE_PATH` captured in Step 2, from before Step 5 changed directory:
 
+Run the block below only when both Step 2 checks, re-run against
+`"$WORKTREE_PATH"` (`git -C "$WORKTREE_PATH" status --porcelain -uall` and
+`find "$WORKTREE_PATH/.internal/sdd" "$WORKTREE_PATH/.internal/brainstorm" -mindepth 1 -maxdepth 1 -type d 2>/dev/null || true`),
+print nothing (`bd worktree remove` deletes `.internal/` scratch without
+refusing):
+
 ```bash
-# Only remove worktrees inside .worktrees/ (created by our tooling)
+# Only remove worktrees our tooling created: inside .worktrees/, or inside the
+# worktree directory your instructions declare (add a case for it)
 case "$WORKTREE_PATH" in
   */.worktrees/*) bd worktree remove "$WORKTREE_PATH" ;;
   *) echo "WARNING: This worktree is not inside .worktrees/ — it may have been created externally. Skipping automatic removal." ;;
@@ -250,23 +296,35 @@ esac
 
 `bd worktree remove` refuses while the branch has unpushed commits. Verify the work is safe first — `git merge-base --is-ancestor <branch-tip> <base>` — and only then re-run with `--force`.
 
-**If removal is refused for modified or untracked files:** the worktree holds files that exist nowhere else — uncommitted plans, notes, scratch work. `--force` destroys them permanently, so never use it on your own initiative here. List what is at stake and ask via your structured question tool:
+**If removal is refused** (`contains modified or untracked files`), or
+Step 2 listed files: the worktree holds files that exist nowhere else —
+uncommitted plans, notes, or scratch work. Stop cleanup here. Leave the
+worktree, its files, and its branch exactly as they are, and ask:
 
-```bash
-git -C "$WORKTREE_PATH" status --porcelain -uall
 ```
-
-```
-Worktree removal refused — these files were never committed:
+Merged and tested. I stopped before removing the worktree, because these
+files in <path> were never committed and exist nowhere else (not in git
+history):
 
 <file list>
 
-1. Commit them to <branch> before cleanup
-2. Move them into <main repo root>
-3. Delete them (unrecoverable)
+a. Commit them to <branch>, then I remove the worktree
+b. Move them into <main repo root>, then I remove the worktree
+c. Delete them permanently
+d. Leave the worktree as it is
+
+Which?
 ```
 
-Carry out the choice, then remove the worktree.
+Ask via your structured question tool and act only on the choice they
+pick. A skipped, dismissed, or auto-resolved answer is no answer, and no
+answer means (d), leave the worktree. Never pick (c), delete, for them, and never describe deleted
+files as recoverable.
+
+Directories under `.internal/sdd/` and `.internal/brainstorm/` are local scratch and mockups, not
+branch commits — move them into `<main repo root>`, delete them, or leave
+the worktree as it is; never commit or force-add (`git add -f`) them.
+Once both Step 2 checks print nothing, remove the worktree.
 
 **Capture what you learned.** At close, record durable, evidence-backed insights (still true next month, tied to a file, test, or command). Never record guesses, one-offs, or secrets (tokens, keys, PII — every memory is injected into all future sessions). Update in place (`bd remember --key <key>`) rather than adding a near-duplicate.
 
@@ -289,7 +347,6 @@ bd close <task-id-1> <task-id-2> ... --reason "Completed: description of what wa
 > ```bash
 > printf 'close <task-id-1> Completed: description\nclose <task-id-2> Completed: description\ncreate task 2 Follow-up: remaining work\n' | bd batch
 > ```
-> Note: `bd batch create` is simplified — no `--description`, `--parent`, or `--acceptance` flags. Use regular `bd create` when those are needed.
 
 ```bash
 # 2. Close the epic bead (if all child tasks are done)
@@ -311,21 +368,7 @@ Evidence: <file:line / failing test / repro | none>"
 
 Drop the `[spec]` prefix when the item is Confirmed (evidence cited).
 
-**3.5. Offer memory curation (conditional) — before the push.** If this session produced curation-worthy volume — roughly **3+ new `bd remember` calls** — OFFER (do not auto-run) a capture-enrichment pass now, so curated memories are included in the `bd dolt push` below — or if the session-start composer showed a *store-size nudge* (store ≥ the nudge threshold), offer the pass regardless of this session's capture count. Ask via your structured question tool:
-
-```json
-{
-  "questions": [{
-    "question": "This session captured several new memories. Run a memory-curation pass (consolidate/dedup/structure) before closing?",
-    "header": "Curate memory",
-    "options": [
-      {"label": "Yes, curate", "description": "Invoke memory-curator to enrich + dedup this session's memories (you review the command list before anything is written)"},
-      {"label": "Skip", "description": "Leave memories as-is; the on-demand sweep is always available later"}
-    ],
-    "multiSelect": false
-  }]
-}
-```
+**3.5. Offer memory curation (conditional) — before the push.** If this session produced curation-worthy volume — roughly **3+ new `bd remember` calls** — OFFER (do not auto-run) a capture-enrichment pass now, so curated memories are included in the `bd dolt push` below — or if the session-start composer showed a *store-size nudge* (store ≥ the nudge threshold), offer the pass regardless of this session's capture count. Ask via your structured question tool: "This session captured several new memories. Run a memory-curation pass (consolidate/dedup/structure) before closing?" — "Yes, curate" or "Skip".
 
 If selected, invoke `Skill(beads-superpowers:memory-curator)` (it proposes a reviewed command list; you approve before any write). Below the ~3-memory threshold, stay silent — do NOT prompt every close (offer fatigue retired a similar over-firing hook). Applies to ALL session closes, branch and non-branch.
 
@@ -365,16 +408,31 @@ git status    # MUST show "up to date with origin"
 | **No confirmation for discard** | Accidentally delete work | Require typed "discard" confirmation |
 | **"They seem done with this feature — I'll offer to discard it"** | Discard offered unprompted, next to merge/PR options | The menu is complete as written. Discard happens only when your human partner asks for it in so many words. |
 | **"'Yeah, get rid of it' counts as confirmation"** | Loose language treated as authorization to permanently delete work | Only the typed word `discard` authorizes deletion. |
-| **"Removal refused — `--force` is just finishing the cleanup"** | Uncommitted files that exist only in that worktree are destroyed permanently | Show the `status --porcelain -uall` list and ask: commit, move, or delete. |
+| **"Removal refused — `--force` is just finishing the cleanup"** | Uncommitted files that exist only in that worktree are destroyed permanently | Show the `status --porcelain -uall` list and ask: commit, move, delete, or leave the worktree. |
 
 ## Red Flags
+
+| Excuse | Reality |
+|--------|---------|
+| "Tests passed earlier this session" | Run the suite on the tree you are about to integrate. A green run only proves the tree it ran on. |
+| "They obviously want it merged" | Integration is your human partner's decision. Present the menu and wait. |
+| "The PR is up, so the worktree is clutter now" | PR feedback gets fixed in that worktree. It stays until the work lands. |
+| "This other worktree looks stale — I'll clean it too" | Clean up only worktrees under `.worktrees/`, or under the worktree directory your instructions declare. Everything else belongs to the host. |
+| "I'll delete the untracked files first, so removal works without `--force`" | Same loss as `--force`. `rm`, `git clean`, and `git stash` are all deletion here. Show the list and ask. |
+| "They said clean up, so that covers these files" | They asked to clean up a worktree. They have not seen these files. Ask about the files. |
+| "I asked, the question was skipped, so I'll use my judgment" | A skipped question is not a yes. Keep the files, leave the worktree, ask in your final message. |
+| "They're only scratch notes" | You can't know what they're worth. Only your human partner can. |
+| "They can be restored from git history" | Never-committed files are not in git history. Once deleted, they are gone. |
+| "The merged-result failure is probably flaky" | A failing merged result stops everything. Branch and worktree stay put while you investigate. |
+| "The base branch is obviously main" | Confirm the fork point or ask. Merging into the wrong base is expensive to undo. |
+| "The push was rejected — force-push will fix it" | A rejected push means the remote moved. Investigate; force-push only on your human partner's explicit request. |
 
 **Never:**
 - Proceed with failing tests
 - Merge without verifying tests on result
 - Delete work without confirmation
 - Force-push without explicit request
-- `--force` a worktree removal refused for modified or untracked files without asking
+- `--force` a worktree removal refused for modified or untracked files without asking, or delete those files another way first (`rm`, `git clean`, `git stash`)
 - Merge a dropped requirement or a security regression behind a green test suite
 
 **Always:**

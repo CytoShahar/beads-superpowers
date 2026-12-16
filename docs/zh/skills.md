@@ -26,6 +26,9 @@ beads-superpowers 附带 {{ skill_count }} 个可组合技能，通过 `Skill` �
 | 编写代码 | `test-driven-development` |
 | 新功能或设计 | `brainstorming` |
 | 对设计进行压力测试 | `stress-test` |
+| 理清设计并撰写术语表与 ADR | `grill-with-docs`（人工调用） |
+| 通过访谈理清计划 | `grilling` |
+| 确定项目术语、编辑术语表或 ADR | `domain-modeling` |
 | 编写计划 | `writing-plans` |
 | 执行计划 | `subagent-driven-development` / `executing-plans` |
 | 研究性问题 | `research-driven-development` |
@@ -48,7 +51,7 @@ beads-superpowers 附带 {{ skill_count }} 个可组合技能，通过 `Skill` �
 | **元** | [using-superpowers](#using-superpowers) |
 | **测试** | [test-driven-development](#test-driven-development) |
 | **调试** | [systematic-debugging](#systematic-debugging), [verification-before-completion](#verification-before-completion), [diagnosing-superpowers](#diagnosing-superpowers) |
-| **设计与规划** | [brainstorming](#brainstorming), [stress-test](#stress-test), [writing-plans](#writing-plans) |
+| **设计与规划** | [brainstorming](#brainstorming), [stress-test](#stress-test), [grill-with-docs](#grill-with-docs), [grilling](#grilling), [domain-modeling](#domain-modeling), [writing-plans](#writing-plans) |
 | **执行** | [subagent-driven-development](#subagent-driven-development), [executing-plans](#executing-plans), [dispatching-parallel-agents](#dispatching-parallel-agents), [using-git-worktrees](#using-git-worktrees), [requesting-code-review](#requesting-code-review), [receiving-code-review](#receiving-code-review), [finishing-a-development-branch](#finishing-a-development-branch) |
 | **文档撰写** | [write-documentation](#write-documentation), [document-release](#document-release) |
 | **记忆与定向** | [getting-up-to-speed](#getting-up-to-speed), [memory-curator](#memory-curator), [session-handoff](#session-handoff), [research-driven-development](#research-driven-development), [project-init](#project-init) |
@@ -75,6 +78,9 @@ graph TD
   subgraph Design ["设计与规划"]
     BR["brainstorming"]
     STR["stress-test"]
+    GWD["grill-with-docs"]
+    GR["grilling"]
+    DM["domain-modeling"]
     WP["writing-plans"]
   end
   subgraph Execution ["执行"]
@@ -155,6 +161,22 @@ graph TD
 **触发条件：** 当设计或计划需要对抗性审视时。也可通过"grill me"、"poke holes"、"challenge this design"触发。
 
 针对决策树的每个分支进行审问，为每个分支提出一个推荐答案，并要求用户明确表示同意或提出异议，而不是笼统地一次性放行整套结论。跟踪分支解决进度，将发现结果内联写入（模式 A）或写入独立报告（模式 B），并在关闭前执行反思式自我审查。通常在 brainstorming 和 writing-plans 之间运行。
+
+### grill-with-docs
+
+**仅限人工调用。** 一场追根究底的访谈，在打磨计划或设计的同时同步撰写文档。它用 `grilling` 提问，用 `domain-modeling` 撰写术语表与 ADR。访谈结束后若有内容需要构建，则由 `brainstorming` 或 `writing-plans` 接手。
+
+### grilling
+
+**触发条件：** 当你希望通过访谈把一个计划、决策或想法彻底想清楚时，或当 `grill-with-docs` 运行时。若要对已完成的设计进行攻击性审视，请使用 `stress-test`。
+
+按轮次处理你的未决决策：每一轮提出当前所有可以回答的问题，逐一编号并附上推荐答案。事实由智能体负责查证，决策由你做出。被跳过的问题保持未决状态。已确定的决策会记录在 bead 上。
+
+### domain-modeling
+
+**触发条件：** 当需要确定项目术语的含义，或编写、编辑其术语表或 ADR 时。
+
+质疑含糊或相互冲突的术语，用具体场景和代码加以检验，并在术语确定的那一刻更新术语表。优先使用项目已有的术语表和 ADR 目录（`GLOSSARY.md`、`CONTEXT.md`、`docs/adr/`），否则使用 `GLOSSARY.md` 和 `docs/decisions/`。仅对难以逆转、出人意料且存在真实权衡的决策提议撰写 ADR。
 
 ### writing-plans
 
@@ -284,6 +306,8 @@ graph TD
   US --> RDD["research-driven-development"]
   US --> WD["write-documentation"]
   B -.-> ST["stress-test"]
+  GWD["grill-with-docs<br/>（人工调用）"] --> GR["grilling"]
+  GWD --> DM["domain-modeling"]
   B --> WP["writing-plans"]
   WP --> SDD["subagent-driven-development"]
   WP --> EP["executing-plans"]

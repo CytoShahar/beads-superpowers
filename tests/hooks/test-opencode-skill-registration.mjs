@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// test-opencode-skill-registration.mjs — ported from upstream superpowers v7.0.0
+// test-opencode-skill-registration.mjs — ported from upstream superpowers v7.1.0
 // tests/opencode/test-skill-registration.mjs, run hermetically against a fixture
 // copy of .opencode/plugins/beads-superpowers.js (real skills/ symlinked in,
 // stub hooks/session-start composer).
@@ -26,7 +26,7 @@ fs.copyFileSync(path.join(repoRoot, '.opencode/plugins/beads-superpowers.js'), p
 fs.symlinkSync(path.join(repoRoot, 'skills'), path.join(pkgRoot, 'skills'));
 fs.mkdirSync(path.join(pkgRoot, 'hooks'));
 fs.writeFileSync(path.join(pkgRoot, 'hooks/session-start'),
-  "#!/bin/sh\nprintf '<EXTREMELY_IMPORTANT>\\nstub bootstrap\\n</EXTREMELY_IMPORTANT>\\n'\n", { mode: 0o755 });
+  "#!/bin/sh\nprintf '<EXTREMELY_IMPORTANT>\\nYou have beads-superpowers.\\nstub bootstrap\\n</EXTREMELY_IMPORTANT>\\n'\n", { mode: 0o755 });
 const skillsDir = path.join(pkgRoot, 'skills');
 const mod = await import(pathToFileURL(pluginPath).href);
 
@@ -120,7 +120,7 @@ if (typeof survivingContextHook !== 'function') {
   };
   await survivingContextHook(event);
   const count = event.messages.flatMap((message) => message.content).filter(
-    (part) => part.type === 'text' && part.text.startsWith('<EXTREMELY_IMPORTANT>\nstub bootstrap')
+    (part) => part.type === 'text' && part.text.startsWith('<EXTREMELY_IMPORTANT>\nYou have beads-superpowers.')
   ).length;
   if (count !== 1) failures.push(`expected surviving bootstrap once, got ${count}`);
 }

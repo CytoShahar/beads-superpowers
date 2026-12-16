@@ -13,7 +13,9 @@ Skills use Claude Code tool names. When you encounter these in a skill, use your
 **OpenCode V2 (2.0.4+)** renamed tools: `task` → `subagent` (the agent name moves from
 `subagent_type` to `agent`; continue a subagent by re-invoking with `sessionID`),
 `apply_patch` → `patch` (or `write`/`edit` on models without `patch`), `bash` → `shell`.
-V2 has no todo tool — irrelevant here, since `bd` is the task ledger on every harness.
+Some V2 releases have `todowrite` behind `experimental.todo`; ignore it, since `bd` is the task
+ledger on every harness. Skill ids are bare names: drop the `beads-superpowers:` prefix when you
+load one (`skill` with `id: "brainstorming"`; V1 calls the field `name`).
 
 ## Subagent dispatch
 

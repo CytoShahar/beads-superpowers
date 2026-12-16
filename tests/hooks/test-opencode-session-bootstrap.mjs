@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// test-opencode-session-bootstrap.mjs — ported from upstream superpowers v7.0.0
+// test-opencode-session-bootstrap.mjs — ported from upstream superpowers v7.1.0
 // tests/opencode/test-session-bootstrap.mjs (#2160 child-session skip, lookup
 // recovery, bounded cache, V2 compaction checkpoints), run hermetically against
 // a fixture copy of .opencode/plugins/beads-superpowers.js whose
@@ -23,12 +23,12 @@ fs.mkdirSync(path.join(fixtureRoot, 'hooks'));
 const composerRuns = path.join(fixtureRoot, 'composer-runs');
 // Stub composer: records each run (one byte per exec), then prints a payload.
 fs.writeFileSync(path.join(fixtureRoot, 'hooks/session-start'),
-  `#!/bin/sh\nprintf x >> "${composerRuns}"\nprintf '<EXTREMELY_IMPORTANT>\\nstub bootstrap\\n</EXTREMELY_IMPORTANT>\\n'\n`,
+  `#!/bin/sh\nprintf x >> "${composerRuns}"\nprintf '<EXTREMELY_IMPORTANT>\\nYou have beads-superpowers.\\nstub bootstrap\\n</EXTREMELY_IMPORTANT>\\n'\n`,
   { mode: 0o755 });
 const runs = () => (fs.existsSync(composerRuns) ? fs.readFileSync(composerRuns, 'utf8').length : 0);
 
 const pluginURL = pathToFileURL(fs.realpathSync(pluginFile));
-const marker = '<EXTREMELY_IMPORTANT>\nstub bootstrap';
+const marker = '<EXTREMELY_IMPORTANT>\nYou have beads-superpowers.';
 let generation = 0;
 
 function reply(flavor, session) {
@@ -260,5 +260,46 @@ assert.equal(runs() - before, 2, 'another compacted session re-composes once');
 const plain = makeEvent('v2', 'recompose-plain');
 await recompose.invoke(plain);
 assert.equal(runs() - before, 2, 'an ordinary request is served from the cache');
+
+// Upstream #2391 (v7.1.0 tests/opencode/test-hook-registration.mjs): V2 sends
+// normal turns, compaction and generate through separate hooks. All three need
+// the bootstrap, or the request diverges from the cached prefix.
+async function captureHooks(fetchSession) {
+  const mod = await import(`${pluginURL.href}?hooks-test=${++generation}`);
+  const hooks = new Map();
+  await mod.default.setup({
+    skill: { transform: async (transform) => transform({ add: () => {} }) },
+    session: {
+      get: ({ sessionID }) => fetchSession(sessionID),
+      hook: async (name, callback) => { hooks.set(name, callback); },
+    },
+  });
+  return hooks;
+}
+for (const name of ['context', 'compaction', 'generate']) {
+  const root = await captureHooks(async (id) => ({ id }));
+  assert.ok(root.has(name), `plugin registers '${name}'`);
+  assert.equal(root.get(name), root.get('context'), `'${name}' shares the context handler`);
+  const rootEvent = makeEvent('v2', `${name}-root`);
+  await root.get(name)(rootEvent);
+  await root.get(name)(rootEvent);
+  assert.equal(bootstrapCount(rootEvent), 1, `'${name}' injects exactly once`);
+
+  const child = await captureHooks(async (id) => ({ id, parentID: 'parent' }));
+  const childEvent = makeEvent('v2', `${name}-child`);
+  await child.get(name)(childEvent);
+  assert.equal(bootstrapCount(childEvent), 0, `'${name}' skips child sessions`);
+}
+
+// Upstream #2197: a prompt that merely mentions the tag still gets the bootstrap.
+for (const flavor of ['v1', 'v2']) {
+  const id = `${flavor}-mention`;
+  const h = await makeHarness(flavor, () => reply(flavor, { id }));
+  const event = makeEvent(flavor, id);
+  const parts = event.messages[0].parts ?? event.messages[0].content;
+  parts[0].text = 'What does <EXTREMELY_IMPORTANT> do?';
+  await h.invoke(event);
+  assert.equal(bootstrapCount(event), 1, `${id}: mention is not the bootstrap`);
+}
 
 console.log('PASS: opencode session bootstrap — child skip, recovery, cache lifetime, V2 compaction re-compose');

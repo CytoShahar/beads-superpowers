@@ -11,11 +11,13 @@ Execute plan by dispatching fresh subagent per task, with a single read-only tas
 
 **Core principle:** Fresh subagent per task + a single read-only task review (spec + quality verdicts in one pass) = high quality, fast iteration
 
-**Continuous execution:** Do not pause to check in with your human partner between tasks. Execute all tasks from the plan without stopping. The only reasons to stop are the stop classes named below, a tripped breaker (`references/breaker-trip.md`), or all tasks complete. "Should I continue?" prompts and progress summaries waste their time — they asked you to execute the plan, so execute it.
+**Continuous execution:** Do not pause to check in with your human partner between tasks. Execute all tasks from the plan without stopping. The only reasons to stop are the stop classes named below, a tripped breaker, or all tasks complete. "Should I continue?" prompts and progress summaries waste their time — they asked you to execute the plan, so execute it.
 
 **Rulings, not stalls.** Conflicts, ambiguities, plan defects — decide them. The spec is the binding authority, the plan is its argument, and your judgment settles what neither answers. Record every decision on the epic bead — `bd note <epic-id> "Ruling: <what you decided> — <why> — <what it costs if wrong>"` — and keep going. A wrong ruling costs rework your human partner can see and undo; a session parked on a question costs their whole day.
 
 **Stop classes — only these stop you; ask them as one batched structured question:** an irreversible or destructive operation; a security-sensitive action; a side effect outside this worktree that norms say you ask about first (a merge, a push to a shared branch, a publish); a plan so broken that every path forward is a guess; and — Production-Grade Doctrine — any call that would drop or defer a required deliverable, weaken correctness or security, or accept material risk. A ruling decides *how* the spec is met, never *whether*: descoping authority is the human's. The breaker is unchanged — at the cap the controller adjudicates nothing.
+
+**Narration:** between tool calls, narrate at most one short line — beads and the tool results carry the record.
 
 ## When to Use
 
@@ -43,20 +45,7 @@ digraph when_to_use {
 - Costs a fresh context per task and per review; inline costs one context plus one final reviewer
 - Both run in this session, share the plan workspace and the beads ledger, and never pause between tasks
 
-## Pre-Flight Plan Review
-
-Read the plan once. If it names a `Spec:`, read that too — the spec is the authority the plan argues from, and conflicts inside the plan resolve against it. A plan with no reachable spec gets an epic note saying so; rulings made without one are provisional.
-
-Before dispatching Task 1, scan the plan once for conflicts, writing down what you checked as you check it:
-
-- tasks that contradict each other or the plan's Global Constraints
-- anything the plan explicitly mandates that the review rubric treats as a defect (a test that asserts nothing, verbatim duplication of a logic block)
-
-The scan's output is a table, not a verdict: one row for every pair of tasks that share a file or an interface (what one produces against what the other consumes, and what you found), and one row per task on whether its own text agrees with itself (its tests against its code, the files it creates against the files it later touches). "The scan is clean" without those rows is not a scan you ran. Record the table on the epic bead (`bd note <epic-id>`; create the epic first). Rule on each finding before execution begins and record the ruling beside its row; findings in a stop class above go to your human partner as **one batched structured question**, not one interrupt per discovery mid-plan. The review loop remains the net for conflicts that only emerge from implementation.
-
-## The Process (Sequential Mode)
-
-> This section describes **sequential execution** — one task at a time in a shared epic worktree. This is the default when tasks have dependencies or only one task is unblocked. For parallel execution of independent tasks, see **Parallel Batch Mode** below.
+## The Process
 
 ```dot
 digraph process {
@@ -64,198 +53,70 @@ digraph process {
 
     subgraph cluster_per_task {
         label="Per Task";
-        "Dispatch implementer subagent (./implementer-prompt.md)" [shape=box];
-        "Implementer subagent asks questions?" [shape=diamond];
-        "Answer questions, provide context" [shape=box];
-        "Implementer subagent implements, tests, commits, self-reviews" [shape=box];
-        "Dispatch task reviewer subagent (./task-reviewer-prompt.md)" [shape=box];
-        "Task reviewer: spec compliant AND quality approved?" [shape=diamond];
-        "Fix round (max 5): FRESH implementer + scoped re-review (./re-review-prompt.md)" [shape=box];
-        "Re-review PASS and full suite green?" [shape=diamond];
-        "Breaker: file findings, block task (references/breaker-trip.md)" [shape=box];
-        "bd close <task-id> --reason 'Completed'" [shape=box];
+        "Claim bead, record BASE, dispatch implementer (./implementer-prompt.md)" [shape=box];
+        "Implementer asks questions?" [shape=diamond];
+        "Answer, provide context" [shape=box];
+        "Implementer implements, tests, commits, self-reviews" [shape=box];
+        "Review package → task reviewer (./task-reviewer-prompt.md)" [shape=box];
+        "Spec ✅ and quality approved?" [shape=diamond];
+        "Fix loop (max 5): read references/fix-loop.md before every round" [shape=box];
+        "bd close <task-id> with commit range" [shape=box];
+        "Breaker: task blocked, findings to the human" [shape=box];
     }
 
-    "Read plan, extract all tasks, create epic bead + child beads (bd create)" [shape=box];
-    "More tasks remain?" [shape=diamond];
-    "Dispatch final code reviewer subagent for entire implementation" [shape=box];
+    "Setup: worktree, branch, epic + task beads, plan + spec, pre-flight" [shape=box];
+    "More tasks? (bd ready --parent)" [shape=diamond];
+    "Final review and finish: references/final-review.md" [shape=box];
     "Use beads-superpowers:finishing-a-development-branch" [shape=box style=filled fillcolor=lightgreen];
 
-    "Read plan, extract all tasks, create epic bead + child beads (bd create)" -> "Dispatch implementer subagent (./implementer-prompt.md)";
-    "Dispatch implementer subagent (./implementer-prompt.md)" -> "Implementer subagent asks questions?";
-    "Implementer subagent asks questions?" -> "Answer questions, provide context" [label="yes"];
-    "Answer questions, provide context" -> "Dispatch implementer subagent (./implementer-prompt.md)";
-    "Implementer subagent asks questions?" -> "Implementer subagent implements, tests, commits, self-reviews" [label="no"];
-    "Implementer subagent implements, tests, commits, self-reviews" -> "Dispatch task reviewer subagent (./task-reviewer-prompt.md)";
-    "Dispatch task reviewer subagent (./task-reviewer-prompt.md)" -> "Task reviewer: spec compliant AND quality approved?";
-    "Task reviewer: spec compliant AND quality approved?" -> "Fix round (max 5): FRESH implementer + scoped re-review (./re-review-prompt.md)" [label="no"];
-    "Fix round (max 5): FRESH implementer + scoped re-review (./re-review-prompt.md)" -> "Re-review PASS and full suite green?";
-    "Re-review PASS and full suite green?" -> "bd close <task-id> --reason 'Completed'" [label="yes"];
-    "Re-review PASS and full suite green?" -> "Fix round (max 5): FRESH implementer + scoped re-review (./re-review-prompt.md)" [label="no - round < 5"];
-    "Re-review PASS and full suite green?" -> "Breaker: file findings, block task (references/breaker-trip.md)" [label="no - round 5 closed"];
-    "Task reviewer: spec compliant AND quality approved?" -> "bd close <task-id> --reason 'Completed'" [label="yes"];
-    "bd close <task-id> --reason 'Completed'" -> "More tasks remain?";
-    "More tasks remain?" -> "Dispatch implementer subagent (./implementer-prompt.md)" [label="yes"];
-    "More tasks remain?" -> "Dispatch final code reviewer subagent for entire implementation" [label="no"];
-    "Dispatch final code reviewer subagent for entire implementation" -> "Use beads-superpowers:finishing-a-development-branch";
+    "Setup: worktree, branch, epic + task beads, plan + spec, pre-flight" -> "Claim bead, record BASE, dispatch implementer (./implementer-prompt.md)";
+    "Claim bead, record BASE, dispatch implementer (./implementer-prompt.md)" -> "Implementer asks questions?";
+    "Implementer asks questions?" -> "Answer, provide context" [label="yes"];
+    "Answer, provide context" -> "Implementer implements, tests, commits, self-reviews";
+    "Implementer asks questions?" -> "Implementer implements, tests, commits, self-reviews" [label="no"];
+    "Implementer implements, tests, commits, self-reviews" -> "Review package → task reviewer (./task-reviewer-prompt.md)";
+    "Review package → task reviewer (./task-reviewer-prompt.md)" -> "Spec ✅ and quality approved?";
+    "Spec ✅ and quality approved?" -> "bd close <task-id> with commit range" [label="yes"];
+    "Spec ✅ and quality approved?" -> "Fix loop (max 5): read references/fix-loop.md before every round" [label="no"];
+    "Fix loop (max 5): read references/fix-loop.md before every round" -> "bd close <task-id> with commit range" [label="PASS + suite green"];
+    "Fix loop (max 5): read references/fix-loop.md before every round" -> "Breaker: task blocked, findings to the human" [label="round 5 still open"];
+    "bd close <task-id> with commit range" -> "More tasks? (bd ready --parent)";
+    "More tasks? (bd ready --parent)" -> "Claim bead, record BASE, dispatch implementer (./implementer-prompt.md)" [label="yes"];
+    "More tasks? (bd ready --parent)" -> "Final review and finish: references/final-review.md" [label="no"];
+    "Final review and finish: references/final-review.md" -> "Use beads-superpowers:finishing-a-development-branch";
 }
 ```
 
-**Checking for remaining tasks:** Use `bd ready --parent <epic-id>` to see remaining unblocked child tasks. Use `bd epic status <epic-id>` for a summary view of completion percentage. When `bd ready` returns no results for the epic, all tasks are complete.
+## Setup
 
-> **`--claim` consent boundary.** This skill's autonomous take-next / batch-dispatch flow is the one place `bd ready --claim` is legitimate. That autonomous `--claim` is FORBIDDEN wherever the user picks the work (orientation, brainstorming, session close) — the consent gate binds even when this skill is not loaded.
+Ensure an isolated workspace: use beads-superpowers:using-git-worktrees to
+create one or verify the existing one. Before you dispatch Task 1, read
+[references/branch-guard.md](references/branch-guard.md) and follow it.
 
-## Parallel Batch Mode
+**Beads is your durable ledger.** Conversation memory does not survive
+compaction, and controllers that lost their place have re-dispatched entire
+completed task sequences — the most expensive failure observed. Beads
+survives. Do **not** keep a markdown progress ledger beside it.
 
-When `bd ready --parent <epic-id>` returns multiple unblocked tasks, those tasks have no dependencies between them and can execute in parallel — each in its own isolated `bd worktree`.
+- **An epic for this plan already exists?** Read
+  [references/resuming.md](references/resuming.md) before anything else.
+- **Fresh start:** read the plan once. If it names a `Spec:`, read that too —
+  conflicts inside the plan resolve against it. A plan with no reachable spec
+  gets an epic note saying so; rulings made without one are provisional. Then
+  create the epic and one child bead per task, following
+  [references/plan-beads.md](references/plan-beads.md).
+- **Workspace:** `bash scripts/sdd-workspace PLAN_FILE` prints the plan's
+  git-ignored directory under `.internal/sdd/`, home to its briefs, reports
+  and review packages. Use the path it prints, never one you construct: two
+  plans sharing a basename get distinct directories, and another plan's is
+  never yours to read or write.
 
-**Core principle:** One `bd worktree` per task + parallel dispatch = safe concurrency with per-task rollback.
+Run every helper script through `bash`, **by its absolute path, from the
+working tree you're executing in** — the script lives in this skill's
+directory, the repository is the one you stand in.
 
-**Parallel cap:** Maximum 5 subagents per batch. If more tasks are unblocked, split into batches of 5.
-
-### Before you fan out (orchestrator-only)
-
-Worktrees isolate *files*, not *assumptions* — parallel agents on different files can still diverge on an un-prescribed shared decision (MAST FC2). Before dispatching:
-
-1. **Front-load shared decisions** — list every decision ≥2 agents depend on (schemas, naming, interfaces, conventions); decide each once and write it verbatim into *every* agent prompt.
-2. **Share full context, not summaries** — give each agent the relevant traces/facts, not a lossy digest.
-
-This is orchestrator discipline applied before dispatch; do not ask subagents to coordinate with each other.
-
-### Batch Execution Flow
-
-```dot
-digraph parallel_batch {
-    rankdir=TB;
-
-    "bd swarm validate <epic-id>" [shape=box];
-    "bd ready --parent <epic-id>" [shape=box];
-    "How many unblocked?" [shape=diamond];
-    "0: All done → finishing-a-development-branch" [shape=box style=filled fillcolor=lightgreen];
-    "1: Sequential mode (run in epic worktree)" [shape=box];
-    ">1: Parallel batch" [shape=box];
-    "Create bd worktree per task (max 5)" [shape=box];
-    "Dispatch subagents in parallel (one Agent call per task, all in one message)" [shape=box];
-    "Task review per task (single reviewer)" [shape=box];
-    "All reviews pass?" [shape=diamond];
-    "Merge passed task branches into epic worktree" [shape=box];
-    "bd worktree remove completed tasks" [shape=box];
-    "Run full test suite on epic worktree" [shape=box];
-    "Integration tests pass?" [shape=diamond];
-    "systematic-debugging → fix" [shape=box];
-    "Handle failed tasks" [shape=box];
-
-    "bd swarm validate <epic-id>" -> "bd ready --parent <epic-id>";
-    "bd ready --parent <epic-id>" -> "How many unblocked?";
-    "How many unblocked?" -> "0: All done → finishing-a-development-branch" [label="0"];
-    "How many unblocked?" -> "1: Sequential mode (run in epic worktree)" [label="1"];
-    "1: Sequential mode (run in epic worktree)" -> "bd ready --parent <epic-id>" [label="after task completes"];
-    "How many unblocked?" -> ">1: Parallel batch" [label="2-5+"];
-    ">1: Parallel batch" -> "Create bd worktree per task (max 5)";
-    "Create bd worktree per task (max 5)" -> "Dispatch subagents in parallel (one Agent call per task, all in one message)";
-    "Dispatch subagents in parallel (one Agent call per task, all in one message)" -> "Task review per task (single reviewer)";
-    "Task review per task (single reviewer)" -> "All reviews pass?";
-    "All reviews pass?" -> "Merge passed task branches into epic worktree" [label="yes"];
-    "All reviews pass?" -> "Handle failed tasks" [label="some failed"];
-    "Handle failed tasks" -> "Merge passed task branches into epic worktree" [label="merge passing tasks"];
-    "Merge passed task branches into epic worktree" -> "bd worktree remove completed tasks";
-    "bd worktree remove completed tasks" -> "Run full test suite on epic worktree";
-    "Run full test suite on epic worktree" -> "Integration tests pass?";
-    "Integration tests pass?" -> "bd ready --parent <epic-id>" [label="yes → next batch"];
-    "Integration tests pass?" -> "systematic-debugging → fix" [label="no"];
-    "systematic-debugging → fix" -> "Run full test suite on epic worktree";
-}
-```
-
-### Parallel Batch Walkthrough
-
-```
-1. Orchestrator creates epic worktree (once, at the start):
-     bd worktree create .worktrees/<epic-name>
-
-2. Analyze the work graph before dispatching:
-     bd swarm validate <epic-id>
-     → Shows wave structure (which tasks can run concurrently vs sequentially),
-       max parallelism, estimated worker-sessions, and dependency warnings.
-     Use this to plan batch sizes and catch missing dependencies before
-     wasting subagent runs on tasks that will block.
-
-3. Get unblocked tasks:
-     bd ready --parent <epic-id>
-     → Returns N tasks with no unresolved dependencies
-
-4. If N > 1 (parallel batch, cap at 5 per batch):
-   For each task in the batch:
-     bd worktree create .worktrees/<task-name> --branch feature/<epic>/<task>
-
-5. Dispatch all subagents in parallel:
-   Read ./implementer-prompt.md, then one Agent tool call per task, ALL in the same message:
-     Agent({
-       description: "Implement Task N: <name>",
-       prompt: "<implementer-prompt content with 'Work from: <task-worktree-path>'>",
-       subagent_type: "general-purpose"
-     })
-
-6. Task review per task (can also run in parallel):
-   Dispatch the single task reviewer (./task-reviewer-prompt.md) with the task
-   brief, the implementer's report file, and the review-package diff. It returns
-   a spec-compliance verdict (✅/❌/⚠️) and a code-quality verdict in one pass.
-
-7. For each task that passes review:
-     cd .worktrees/<epic-name>
-     git merge feature/<epic>/<task>
-     bd worktree remove .worktrees/<task-name>
-     bd close <task-id> --reason "Completed: reviews passed"
-
-8. Run full test suite on epic worktree (integration check):
-   If fail → invoke systematic-debugging → fix before next batch
-
-9. Re-run bd ready --parent <epic-id>
-   Repeat from step 3 until no tasks remain
-
-9. If N == 1 at any point:
-   Sequential mode — run in epic worktree directly, no per-task worktree needed
-```
-
-> **Tip:** Use `bd -C .worktrees/<task> ready` to check task status across worktrees without changing directory.
-
-> **Concurrent orchestrators (optional — `bd merge-slot`):** Step 7's merges run through a single orchestrator, one at a time, so the normal flow has no merge race and needs no coordination. The exception is when **two or more orchestrators or sessions** run SDD concurrently against the same repo (overlapping epics) — their merges into the shared base could collide. For that case only, serialize merges with the beads v1.0.5 merge slot: `bd merge-slot create` once for the repo, then wrap each task merge as `bd merge-slot acquire` → `git merge feature/<epic>/<task>` → `bd merge-slot release`, so only one orchestrator resolves conflicts at a time. Pairs with the `bd swarm validate` pre-step above.
-
-### Failed Task Handling
-
-When a parallel task fails review:
-
-1. **Do not merge** its task branch into the epic branch.
-2. **Option A — Fix rounds:** Keep the task worktree and run **`## Fix Rounds` / `## The Breaker`** below, unchanged: five-round cap, a FRESH implementer every round, scoped re-review via `./re-review-prompt.md`, PASS gated on a green full suite. Parallel mode gets no unbounded loop.
-3. **Option B — Discard:** not a controller call. Discarding a failed task's branch (`bd worktree remove .worktrees/<task-name>`) is a disposition **the user** decides — surface it per `references/breaker-trip.md`; never adjudicate it yourself.
-4. Other parallel tasks that passed review are still merged independently — one failure does not block the batch.
-
-### Mode Selection
-
-```
-tasks = bd ready --parent <epic-id>
-
-if len(tasks) == 0:
-    All done → invoke finishing-a-development-branch
-elif len(tasks) == 1:
-    Sequential mode (run in epic worktree, existing behavior)
-elif len(tasks) <= 5:
-    Parallel batch (one bd worktree per task)
-else:
-    Take first 5 → parallel batch, remaining wait for next iteration
-```
-
-Mode selection is automatic. The orchestrator checks after every batch or sequential task completes.
-
-## Dispatch Economy
-
-**Batch small same-shape work.** When several tasks are each a small, independent edit of the same kind — the same one-line fix, constant change, or field addition repeated across files — compose ONE brief listing every file and its change, send it to a single implementer, and review its diff as one unit; the reviewer checks every listed file has its hunk. Close each task bead with the batch's commit range. Reserve one dispatch per task for work that needs its own judgment, tests, or review surface. (This is distinct from Parallel Batch Mode, which runs *independent* tasks concurrently in separate worktrees.)
-
-**No nested dispatch.** Implementers and reviewers never dispatch subagents — the prompt templates carry the contract. A worker-spawned reviewer duplicates the task review at full cost and its verdict counts for nothing.
-
-**Waiting on subagents:** never poll with short timeouts, and never sit in one silent, open-ended wait. While you have local work (beads updates, packaging the next review, reading reports), keep working. When genuinely idle, wait in bounded stretches (five to ten minutes, where your platform allows); between stretches post one line of status and chase any child that finished without reporting.
-
-**Cheaper orchestration (opt-in):** where the harness supports nested subagents, your human partner may ask for the whole loop to run one layer down on a mid-tier model — see `references/nested-controller.md`.
+Then read [references/preflight.md](references/preflight.md) and run the
+conflict scan it describes. Its table and rulings go on the epic.
 
 ## Model Selection
 
@@ -278,163 +139,101 @@ Use the least powerful model that can handle each role to conserve cost and incr
 - Touches multiple files with integration concerns → standard model
 - Requires design judgment or broad codebase understanding → most capable model
 
-## Handling Reviewer ⚠️ Items
+## The Task Loop
 
-The task reviewer returns a Spec Compliance verdict of ✅, ❌, or ⚠️. A ⚠️ "cannot verify from diff" item does **not** block the task on its own — but you (the controller) must resolve it, because it usually needs cross-task context the reviewer lacks. Check the named requirement against the broader implementation. If the ⚠️ turns out to be a real gap, treat it as a failed spec review and re-dispatch the implementer to close it; if it's actually satisfied elsewhere, record that and proceed.
+`bd ready --parent <epic-id>` lists the unblocked tasks. One: run it here.
+Several: read [references/parallel-batch.md](references/parallel-batch.md)
+(Parallel Batch Mode: one `bd worktree` per task, at most 5 at a time) before
+you fan out; never run two implementers in one tree. Several small edits of
+the same kind: read [references/batching.md](references/batching.md) first.
 
-## Fix Rounds
+> **`--claim` consent boundary.** This skill's autonomous take-next / batch-dispatch flow is the one place `bd ready --claim` is legitimate. That autonomous `--claim` is FORBIDDEN wherever the user picks the work (orientation, brainstorming, session close) — the consent gate binds even when this skill is not loaded.
 
-A review returning findings starts a fix round: dispatch a **fresh implementer**
-(never resume) with the task brief, the current findings, and only the **most
-recent** section of the report file. **Record `ROUND0_HEAD` (round 0's final
-commit, not `BASE`) before dispatching fix round 1** — it is round 1's `<fix-base>`.
-Then dispatch a scoped re-review filling `re-review-prompt.md` against
-`bash scripts/review-package <plan-file> <fix-base> HEAD`.
+**Cheaper orchestration (opt-in):** your human partner may ask for the whole loop to run one layer down on a mid-tier model — see [references/nested-controller.md](references/nested-controller.md).
 
-**A re-review PASS requires the reviewer's verdict AND a green full test suite** —
-**you (the controller) run the suite** and report it in `[SUITE_STATUS]`. What the
-scoped reviewer cannot see, and why, is in `references/breaker-trip.md`.
+**Waiting on subagents:** never poll with short timeouts, and never sit in one silent, open-ended wait. Keep doing local work; when genuinely idle, wait in bounded stretches (five to ten minutes), and between them post one line of status and chase any child that finished without reporting.
 
-**Completion criterion:** re-review returns PASS with a green suite, or the round
-counter increments.
+### 1. Dispatch the implementer
 
-## The Breaker
+Claim the bead and record BASE on it: `bd update <task-id> --claim`,
+`bd note <task-id> "BASE $(git rev-parse HEAD)"`.
 
-The fix loop runs at most **five rounds**. If round five closes with findings still
-open, the breaker trips — follow `references/breaker-trip.md`.
+Everything you paste into a dispatch, and everything a subagent prints back,
+stays in your context for the rest of the session. Hand artifacts over as files.
 
-**Completion criterion:** every open finding has a bead ID, the task bead is
-`blocked`, and the round history is surfaced to the user.
+- **Brief:** `bash scripts/task-brief PLAN_FILE N` writes the plan header
+  (whose Global Constraints bind every task) and the task's full text to a
+  file and prints the path. The dispatch contains: one line on where the task
+  fits; the brief path as "read this first — it is your requirements, with the
+  exact values to use verbatim"; interfaces, decisions and rulings from
+  earlier tasks the brief cannot know; your resolution of any ambiguity; and
+  the report path. Never make a subagent read the whole plan file.
+- **Report file:** named after the brief (`task-N-report.md`). The full report
+  goes there; only status, commits, a one-line test summary and concerns come
+  back.
+- One task, not the session's history: no pasted summaries of prior tasks.
+- **No nested dispatch:** implementers and reviewers never spawn subagents, and
+  never touch beads. The templates carry both contracts.
 
-Implementer status handling (BLOCKED / NEEDS_CONTEXT and friends): see `references/breaker-trip.md`.
+Template: [implementer-prompt.md](implementer-prompt.md). Read it and use its
+content as the prompt, with the general-purpose agent type (not a built-in
+"implementer" agent, whose own system prompt overrides it).
 
-> **Blocker-bead stamp:** `bd create "[spec] <title>" -t task --parent <epic-id> --notes "Severity:/Confidence:/Evidence:"` — see `verification-before-completion` → Agent-Filed Bead Discipline.
+### 2. Handle the report
+
+**DONE:** go to the review. **Any other status** (DONE_WITH_CONCERNS,
+NEEDS_CONTEXT, BLOCKED): read
+[references/handling-reports.md](references/handling-reports.md) every time
+you get one. Answer an implementer's questions clearly and completely before
+it starts.
+
+### 3. Review the task
+
+One read-only reviewer returns both verdicts — spec compliance AND code
+quality. Never skip it, never accept a report missing either verdict.
+
+- `bash scripts/review-package PLAN_FILE BASE HEAD` writes the diff and prints
+  its path. BASE is the commit you recorded, never `HEAD~1`, which drops all
+  but the last commit. Exit 3 means an empty or non-descendant range: the
+  implementer committed elsewhere — investigate, never review nothing.
+- Give the reviewer the brief, the report file, the package, and the binding
+  Global Constraints copied verbatim.
+- No open-ended directives ("check all uses") without a task-specific reason,
+  and no re-running tests the implementer already ran on the same code.
+- **Never pre-judge.** If your prompt contains "do not flag", "don't treat X as
+  a defect", "at most Minor", or "the plan chose", stop: let the reviewer raise
+  it and handle it in the loop.
+- "⚠️ Cannot verify from diff" items: read
+  [references/cannot-verify.md](references/cannot-verify.md) before you close
+  the task.
+
+Template: [task-reviewer-prompt.md](task-reviewer-prompt.md)
+
+### 4. The fix loop
+
+Triggered by spec ❌, any Critical or Important finding, or a ⚠️ item you
+confirmed as a real gap. Read [references/fix-loop.md](references/fix-loop.md)
+and follow it. **Read it again before every round**: it holds the five-round
+cap, the fresh-implementer rule and the green-suite gate, and your memory of it
+does not survive compaction. When round five closes with findings open, the
+breaker trips: [references/breaker-trip.md](references/breaker-trip.md).
+
+### 5. Complete the task
+
+`bd close <task-id> --reason "Completed: commits <base7>..<head7>, review clean"`,
+in the same message as your other bookkeeping. Never start the next task while
+this one has open Critical or Important findings — unless the breaker tripped
+and your human partner has decided.
+
+> **Any bead you file along the way** (a blocker, a breaker finding, follow-up work) is stamped Severity / Confidence / Evidence per **Agent-Filed Bead Discipline** (`verification-before-completion`).
 
 ## Final Review
 
-Run `bash scripts/review-package <plan-file> <MERGE_BASE> HEAD` and dispatch a
-most-capable-tier reviewer over the whole branch — the only place the composite of
-all fix rounds is examined. Findings go to one fix subagent, then one scoped
-re-review; residuals follow the breaker rules. The reviewer's "Declined to judge"
-lines are handled per `beads-superpowers:requesting-code-review` — filed and
-surfaced, never silently decided.
-
-**Rulings I made:** before teardown, collect every `Ruling:` note from the epic and
-its tasks — preflight rulings, mid-plan rulings, all of them — into your final
-message under "Rulings I made", in the order made, each with what it costs if
-wrong. The list is exhaustive; it is how the decisions you took on your human
-partner's behalf reach them.
-
-**Teardown:** remove the plan's workspace once the final review is clean **and**
-each task's outcome and any implementer-raised concerns are recorded in beads.
-Reports are the only non-regenerable artifact — delete once the record is durable.
-
-## File Handoffs
-
-Hand task text and review diffs to subagents as **files**, not pasted context — this keeps large text out of your own context and gives subagents a single thing to read.
-
-- Before dispatching an implementer, run `bash scripts/task-brief <plan-file> <N>` → writes `.internal/sdd/<plan-basename>/task-<N>-brief.md`. Pass that path to the implementer as "read this first — it is your requirements."
-- The implementer writes its full report to `.internal/sdd/<plan-basename>/task-<N>-report.md` (you name the path via `[REPORT_FILE]`); the reviewer reads it as a file. Fix rounds **append** to it.
-- Before dispatching the reviewer, run `bash scripts/review-package <plan-file> <BASE> <HEAD>` → writes `.internal/sdd/<plan-basename>/review-<base7>..<head7>.diff`. `BASE` is the commit recorded before the implementer ran — never `HEAD~1`. An empty or non-descendant `BASE..HEAD` range exits 3: the implementer committed elsewhere — investigate, never review nothing.
-- The reviewer is **read-only**: it must not mutate the working tree, the index, HEAD, or branch state.
-- The workspace is resolved **per plan, per working tree** (`bash scripts/sdd-workspace <plan-file>`). A `plan-path` marker records the owning plan, so two plans sharing a basename get distinct directories — use the path the scripts print, not one you construct. In Parallel Batch Mode each `bd worktree` gets its own tree.
-- Invoke the scripts through `bash`: packaged installs can strip exec bits.
-
-## Prompt Templates
-
-Dispatch via the `Agent` tool:
-
-1. `Read` the prompt template file
-2. Use its content as the `prompt` parameter
-3. Use `subagent_type: "general-purpose"` (do NOT use `"implementer"` — that is Claude Code's built-in implementer agent with its own system prompt, which overrides the prompt template)
-
-- `./implementer-prompt.md` - Dispatch implementer subagent
-- `./task-reviewer-prompt.md` - Dispatch the single task reviewer subagent (returns spec-compliance + code-quality verdicts in one read-only pass)
-- `./re-review-prompt.md` - Scoped re-reviewer for fix rounds (checks the named findings only; PASS also requires a green suite)
-
-## Example Workflow
-
-```
-You: I'm using Subagent-Driven Development to execute this plan.
-
-[Read plan file once: .internal/plans/feature-plan.md]
-[Extract all 5 tasks with full text and context]
-[Create epic + tasks via bd import (parent-child rides the import; blocks wired after):]
-[  bd create "Epic: <name>" -t epic -p 2 -d "<goal + '## Success Criteria' heading on its own line>"  -> note epic id]
-[  Author tasks as JSONL, one per line, id OMITTED, each with a parent-child dep to the epic]
-[    and "## Acceptance Criteria" in description; pipe to: bd import -]
-[    (schema: bd import --help / bd export <id>; confirm output has no "Skipped dependency")]
-[  Wire task ordering (blocks): bd ready --parent <epic-id> --json -> child ids, then]
-[  printf 'dep add <t3> <t1> blocks\ndep add <t3> <t2> blocks\n' | bd batch]
-
-Task 1: Hook installation script
-
-[Get Task 1 text and context (already extracted)]
-[Dispatch implementation subagent with full task text + context]
-
-Implementer: "Before I begin - should the hook be installed at user or system level?"
-
-You: "User level (~/.config/superpowers/hooks/)"
-
-Implementer: "Got it. Implementing now..."
-[Later] Implementer:
-  - Implemented install-hook command
-  - Added tests, 5/5 passing
-  - Self-review: Found I missed --force flag, added it
-  - Committed
-
-[Generate review package: bash scripts/review-package PLAN_FILE BASE HEAD]
-[Dispatch single task reviewer with the brief, report file, and diff]
-Task reviewer:
-  Spec Compliance: ✅ Spec compliant - all requirements met, nothing extra
-  Strengths: Good test coverage, clean
-  Issues: None
-  Task quality: Approved
-
-[bd close <task-1-id> --reason "Completed: review clean, commits a1b2c3d..e4f5a6b"]
-
-Task 2: Recovery modes
-
-[Get Task 2 text and context (already extracted)]
-[Dispatch implementation subagent with full task text + context]
-
-Implementer: [No questions, proceeds]
-Implementer:
-  - Added verify/repair modes
-  - 8/8 tests passing
-  - Self-review: All good
-  - Committed
-
-[Generate review package + dispatch single task reviewer]
-Task reviewer:
-  Spec Compliance: ❌ Issues:
-    - Missing: Progress reporting (spec says "report every 100 items")
-    - Extra: Added --json flag (not requested)
-  Issues (Important): Magic number (100)
-  Task quality: Needs fixes
-
-[Fix round 1 of max 5: dispatch a FRESH implementer with the findings — never resume]
-Implementer: Removed --json flag, added progress reporting, extracted PROGRESS_INTERVAL constant
-
-[Re-generate review package + dispatch scoped re-reviewer (./re-review-prompt.md)]
-Re-reviewer:
-  Named findings: all resolved
-  Full test suite: green → PASS
-
-[bd close <task-2-id> --reason "Completed: review clean, commits e4f5a6b..c7d8e9f"]
-
-...
-
-[After all tasks]
-[Dispatch final code-reviewer]
-Final reviewer: All requirements met, ready to merge
-
-Done!
-```
-
-## Durable Progress
-
-Conversation memory does not survive compaction, and a controller that loses its place can re-dispatch completed tasks. **Beads is your durable ledger** — it survives compaction and is reloaded by the session hook's composed beads context (or `bd prime` if that context is missing). After any interruption, run `bd ready --parent <epic-id>`: tasks still open are the remaining work; closed task beads are done — do not re-dispatch them. Record each task's commit range in its close reason so `git log` recovery works without a separate file, e.g. `bd close <task-id> --reason "Completed: commits <base7>..<head7>, review clean"`. Do **not** keep a separate markdown progress ledger — the beads DB is the single source of truth.
+When `bd ready --parent <epic-id>` is empty and every task is closed
+(`bd epic status <epic-id>`), read
+[references/final-review.md](references/final-review.md) and follow it: the
+plan's closing sections, the whole-branch review, its single fix wave, the
+"Rulings I made" and "Deferred minors" lists, and teardown.
 
 **Capture what you learned.** At close, record durable, evidence-backed insights (still true next month, tied to a file, test, or command). Never record guesses, one-offs, or secrets (tokens, keys, PII — every memory is injected into all future sessions). Update in place (`bd remember --key <key>`) rather than adding a near-duplicate.
 
@@ -446,46 +245,24 @@ bd remember "<kind>: <durable, evidence-backed insight>"   # kind: lesson / patt
 
 | Rationalization | Reality |
 |---|---|
-| "It's a small change, I'll just start on main" | Never start implementation on main/master branch without your human partner's explicit consent — no exception for size. |
-| "The task review is basically a formality here" | Never skip the task review, and never accept a report missing either verdict — spec-compliance AND code-quality are both required. |
-| "Good enough, I'll move on" | Never proceed with unfixed issues. |
-| "Parallel subagents on different files won't collide" | Every parallel subagent MUST have its own `bd worktree` — never dispatch parallel subagents without per-task worktree isolation. |
-| "A few extra subagents this batch won't hurt" | Never dispatch more than 5 parallel subagents in a single batch (resource exhaustion). |
-| "Claude's built-in `isolation: \"worktree\"` is the same thing" | It bypasses beads DB sharing — `bd worktree` is not optional isolation, it's the only isolation this skill recognizes. **Never** substitute Claude's `isolation: "worktree"` parameter for it. |
-| "The subagent can just read the plan file itself" | Never make a subagent navigate the raw multi-task plan file — give it a focused, self-contained task brief instead (`bash scripts/task-brief` writes one, see File Handoffs). |
-| "It'll figure out where the task fits" | Never skip scene-setting context — the subagent needs to understand where its task fits. |
-| "Ignore subagent questions, keep it moving" | Answer clearly and completely, provide additional context if needed, and don't rush the subagent into implementation. |
-| "Close enough on spec compliance" / "Accept 'close enough' on spec compliance" | Reviewer found spec issues = not done. Fix it, or run out the five-round cap and let the breaker take over (`references/breaker-trip.md`) — those are the only exits. |
-| "Skip review loops (reviewer found issues = implementer fixes = review again)" / "The fix was small, skip the re-review" / "Don't skip the re-review" | Unreviewed fixes are how regressions land. Every fix round ends with a scoped re-review — no exception for a small diff. |
-| "Let implementer self-review replace the task review" | Both are needed — self-review never substitutes for the task review. |
-| "One more task while this review sits open won't hurt" | Never move to the next task while the review has open issues. |
-| "Coach a reviewer to suppress findings" | Never instruct a reviewer to ignore or not flag an issue, or pre-rate a finding's severity. If your reviewer prompt contains "do not flag", "don't treat X as a defect", "at most Minor", or "the plan chose", stop: you are pre-judging. Let the reviewer raise it and adjudicate in the review loop. |
-| "I'll fix it myself, dispatching is overhead" / "Don't try to fix manually (context pollution)" | Controller fixes pollute your context and skip review. Dispatch a fresh implementer through the fix loop with the specific findings instead — never resume, never fix it yourself. |
-| "One more round will converge" / "Just one more fix round, it's nearly there" | Past the cap, rounds don't converge — the loop is capped at five rounds. At the cap, file the findings and surface them to the user (`references/breaker-trip.md`). |
-| "The reviewer will just find something new anyway" | A scoped re-review verifies only the named findings in the fix diff; it cannot wander. New findings on code the fix diff didn't touch aren't this round's job — track them separately, they don't extend the loop. |
-| "This finding is obviously wrong, I'll drop it" | Never self-adjudicate a finding. At the round cap, file every open finding as a bead and surface both dispositions to the user — silent discards are forbidden. |
-| "The implementer spawned its own reviewer — free extra assurance" | It's a duplicate seat reviewing the same diff; the task review is the gate. A worker-spawned reviewer is a defect to flag, not rigor. |
-| "I'll ask which governs and wait" / "I'll rule that this requirement can be dropped" | Rule and record (`Ruling:` note) — stalling costs the human's day. But a ruling never descopes, weakens security, or accepts material risk: those are stop classes. |
-| "Reviews slow the loop down" | The loop without reviews is just unverified churn — reviews are the loop's brakes and steering. |
-| "Recording progress in beads is overhead" | Beads is what survives compaction. Controllers that lose their place have re-dispatched entire completed task sequences — record each task's commit range in `bd close --reason` as you go. |
-| "Discard or defer a failed task to quietly descope a required deliverable" / "let Model-Selection cost-minimization accept weaker correctness/security review" | Surface the trade-off, never take it silently (Production-Grade Doctrine). |
+| "They said implement it, so main is fine" | Branch first (`references/branch-guard.md`) — no exception for size. |
+| "Close enough on spec compliance" | Reviewer found spec gaps = not done. Fix it or hit the cap; those are the only exits. |
+| "The fix was small, skip the re-review" | Unreviewed fixes are how regressions land. Every round ends with a scoped re-review. |
+| "Self-review covers it" | It never replaces the task review. |
+| "I'll fix it myself, dispatching is overhead" | Controller fixes pollute your context and skip review. Dispatch a FRESH implementer. |
+| "One more round will converge" | Past five rounds the failure is structural. File the findings and surface them. |
+| "This finding is obviously wrong, I'll drop it" | Never self-adjudicate. File it with its severity; the user decides. |
+| "The implementer spawned its own reviewer — free extra assurance" | A duplicate seat on the same diff. It's a defect to flag, not rigor. |
+| "I'll ask which governs and wait" | Rule and record it. Stalling costs the human's day; only the stop classes stop you. |
+| "One more task while this review sits open won't hurt" | **Never** move on with a review open. |
+| "I'll rule that this requirement can be dropped" | A ruling never descopes, weakens security, or accepts material risk: those are stop classes. |
+| "A cheaper review is fine here" | Never trade correctness or security review for cost (Production-Grade Doctrine). |
+| "Recording progress in beads is overhead" | It is what survives compaction. |
+| "Parallel subagents on different files won't collide" | One `bd worktree` each, **never** the harness's own worktree isolation, max 5. |
 
 ## Integration
 
-**Required workflow skills:**
-- **beads-superpowers:using-git-worktrees** - REQUIRED: Set up isolated workspace before starting
-- **beads-superpowers:writing-plans** - Creates the plan this skill executes
-- **beads-superpowers:requesting-code-review** - Code review template for reviewer subagents
-- **beads-superpowers:finishing-a-development-branch** - Complete development after all tasks
-- **beads-superpowers:dispatching-parallel-agents** - SDD's parallel batch mode uses this skill's dispatch pattern: when `bd ready --parent` returns multiple unblocked tasks, up to 5 are dispatched concurrently, each in its own worktree
-- **beads-superpowers:receiving-code-review** - When the task review produces feedback, this skill's anti-sycophancy protocol ensures technical evaluation rather than blind acceptance
-
-**Subagents should use:**
-- **beads-superpowers:test-driven-development** - Subagents follow TDD for each task
-
-**Parallel mode uses:**
-- **beads-superpowers:using-git-worktrees** - Multiple worktrees for parallel task isolation
-- **beads-superpowers:systematic-debugging** - Integration test failures after batch merge
-
-**Alternative workflow:**
-- **beads-superpowers:executing-plans** - Use when your human partner chose inline execution, or no subagent tool is available
+- **Before:** beads-superpowers:using-git-worktrees, beads-superpowers:writing-plans
+- **During:** subagents follow beads-superpowers:test-driven-development; beads-superpowers:receiving-code-review for weighing feedback; beads-superpowers:dispatching-parallel-agents and beads-superpowers:systematic-debugging in parallel batches
+- **After:** beads-superpowers:requesting-code-review (final review template), beads-superpowers:finishing-a-development-branch
+- **Alternative:** beads-superpowers:executing-plans — inline execution, or no subagent tool

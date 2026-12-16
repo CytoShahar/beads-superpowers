@@ -1,7 +1,7 @@
 # Fix Rounds and the Breaker — Rationale and Trip Procedure
 
 Read this when the fix loop closes round five with findings still open, or when you
-need the reasoning behind the fix-round rules in `SKILL.md`.
+need the reasoning behind the fix-round rules in `fix-loop.md`.
 
 ## Why fix rounds dispatch fresh
 
@@ -49,7 +49,7 @@ breaker as evidence of a clean task.
 4. **Surface to the user and STOP.** Present **both** dispositions:
    - **Resolve** the open findings on the current branch, or
    - **Discard the fix rounds** and return to the round-0 state, preserved at the
-     recorded `ROUND0_HEAD` — round 0's final commit, which `SKILL.md` requires the
+     recorded `ROUND0_HEAD` — round 0's final commit, which `fix-loop.md` requires the
      controller to record before fix round 1. **Not** the per-task `BASE`: that is
      the commit *before* the implementer ran, so resetting there destroys round 0
      along with the fix rounds. Round 0 passed its own full task review and failed
@@ -87,24 +87,3 @@ being overridden.
 
 Findings are filed and surfaced; the user decides their disposition. Never close or
 downgrade an open finding to make a task pass — file it and surface it instead.
-
-## Handling Implementer Status
-
-Implementer subagents report one of four statuses. Handle each appropriately:
-
-**DONE:** Proceed to spec compliance review.
-
-**DONE_WITH_CONCERNS:** The implementer completed the work but flagged doubts. Read the concerns before proceeding. If the concerns are about correctness or scope, address them before review. If they're observations (e.g., "this file is getting large"), note them and proceed to review.
-
-**NEEDS_CONTEXT:** The implementer needs information that wasn't provided. Provide the missing context and re-dispatch.
-
-**BLOCKED:** The implementer cannot complete the task. Assess the blocker:
-1. If it's a context problem, provide more context and re-dispatch with the same model
-2. If the task requires more reasoning, re-dispatch with a more capable model
-3. If the task is too large, break it into smaller pieces
-4. If the plan itself is wrong, rule on the correction (`Ruling:` note on the epic) and re-dispatch with the ruling carried in the dispatch — unless the correction falls in a stop class (`SKILL.md`: it would descope, weaken correctness or security, accept material risk, or every path forward is a guess); then escalate to the human
-
-Stamp the blocker bead Severity / Confidence / Evidence per Agent-Filed Bead
-Discipline — the `bd create` form is in `SKILL.md`.
-
-**Never** ignore an escalation or force the same model to retry without changes. If the implementer said it's stuck, something needs to change.

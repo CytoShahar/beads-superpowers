@@ -77,7 +77,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ## Project Overview
 
-A plugin for Claude Code, Codex, and OpenCode (verified) plus 7 best-effort harnesses — Cursor, Gemini CLI, GitHub Copilot CLI, Kimi Code, Antigravity, Factory Droid, and Pi — that merges [Superpowers](https://github.com/obra/superpowers) skills (v7.0.0) with [Beads](https://github.com/gastownhall/beads) issue tracking (v1.1.2). It gives AI coding agents composable process-discipline skills (TDD, brainstorming, systematic debugging, code review, verification) plus persistent task memory via a Dolt-backed database.
+A plugin for Claude Code, Codex, and OpenCode (verified) plus 7 best-effort harnesses — Cursor, Gemini CLI, GitHub Copilot CLI, Kimi Code, Antigravity, Factory Droid, and Pi — that merges [Superpowers](https://github.com/obra/superpowers) skills (v7.1.0) with [Beads](https://github.com/gastownhall/beads) issue tracking (v1.1.2). It gives AI coding agents composable process-discipline skills (TDD, brainstorming, systematic debugging, code review, verification) plus persistent task memory via a Dolt-backed database.
 
 **Repository:** <https://github.com/DollarDill/beads-superpowers>
 **Version:** 0.16.0
@@ -165,6 +165,9 @@ This plugin uses `bd` (beads) for ALL task tracking.
 | using-superpowers              | Bootstrap — loaded at session start, routes to other skills                                                                 |
 | brainstorming                  | Socratic design before code — creates session beads                                                                         |
 | stress-test                    | Adversarial design interrogation with recommended answers                                                                   |
+| grill-with-docs                | **Human-invoked only** — round-by-round interview that writes the glossary and ADRs as it goes (runs grilling + domain-modeling) |
+| grilling                       | Interviews the user in rounds until a plan, decision, or idea is fully thought through |
+| domain-modeling                | Settles a project's terms; writes its glossary and ADRs as they crystallise |
 | writing-plans                  | Bite-sized task plans — each task becomes a bead                                                                            |
 | subagent-driven-development    | Fresh agent per task + single task review (spec + quality verdicts); parallel batch mode for independent tasks              |
 | executing-plans                | Batch execution in single session                                                                                           |
@@ -280,11 +283,12 @@ The `example-workflow/` directory provides a ready-to-use development workflow:
 
 | Source                                                    | Version           | What We Track                               |
 | --------------------------------------------------------- | ----------------- | ------------------------------------------- |
-| [obra/superpowers](https://github.com/obra/superpowers)   | v7.0.0 (baseline) | Skill content, new skills, hook changes     |
+| [obra/superpowers](https://github.com/obra/superpowers)   | v7.1.0 (baseline) | Skill content, new skills, hook changes     |
 | [gastownhall/beads](https://github.com/gastownhall/beads) | v1.1.2 (baseline) | CLI commands, new features, bd prime format |
 | [garrytan/gstack](https://github.com/garrytan/gstack) `document-release` | snapshot 2026-07-17 | document-release skill lineage |
 | [mattpocock/skills](https://github.com/mattpocock/skills) `productivity/grilling` | snapshot 2026-07-17 | stress-test skill lineage |
 | [mattpocock/skills](https://github.com/mattpocock/skills) `productivity/handoff` | snapshot 2026-07-17 | session-handoff skill lineage |
+| [mattpocock/skills](https://github.com/mattpocock/skills) `engineering/grill-with-docs`, `productivity/grilling`, `engineering/domain-modeling` | snapshot 2026-12-15 (`4cf254e`) | grill-with-docs, grilling, domain-modeling skills |
 | [Anbeeld/WRITING.md](https://github.com/Anbeeld/WRITING.md) | v1.3.1 (verified current 2026-06-26) | write-documentation writing system |
 
 Use the `auditing-upstream-drift` skill (maintainer-only — `.claude/skills/auditing-upstream-drift/SKILL.md`, not distributed) to check for staleness.

@@ -22,6 +22,9 @@ The `using-superpowers` bootstrap, injected at session start, tells the agent wh
 | Writing code | `test-driven-development` |
 | New feature or design | `brainstorming` |
 | Stress-test a design | `stress-test` |
+| Think a design through and write its glossary and ADRs | `grill-with-docs` (human-invoked) |
+| Think a plan through by interview | `grilling` |
+| Settle project terms, edit the glossary or an ADR | `domain-modeling` |
 | Writing a plan | `writing-plans` |
 | Executing a plan | `subagent-driven-development` / `executing-plans` |
 | Research question | `research-driven-development` |
@@ -44,7 +47,7 @@ Also available: `document-release`, `getting-up-to-speed`, `dispatching-parallel
 | **Meta** | [using-superpowers](#using-superpowers) |
 | **Testing** | [test-driven-development](#test-driven-development) |
 | **Debugging** | [systematic-debugging](#systematic-debugging), [verification-before-completion](#verification-before-completion), [diagnosing-superpowers](#diagnosing-superpowers) |
-| **Design & planning** | [brainstorming](#brainstorming), [stress-test](#stress-test), [writing-plans](#writing-plans) |
+| **Design & planning** | [brainstorming](#brainstorming), [stress-test](#stress-test), [grill-with-docs](#grill-with-docs), [grilling](#grilling), [domain-modeling](#domain-modeling), [writing-plans](#writing-plans) |
 | **Execution** | [subagent-driven-development](#subagent-driven-development), [executing-plans](#executing-plans), [dispatching-parallel-agents](#dispatching-parallel-agents), [using-git-worktrees](#using-git-worktrees), [requesting-code-review](#requesting-code-review), [receiving-code-review](#receiving-code-review), [finishing-a-development-branch](#finishing-a-development-branch) |
 | **Documentation** | [write-documentation](#write-documentation), [document-release](#document-release) |
 | **Memory & orientation** | [getting-up-to-speed](#getting-up-to-speed), [memory-curator](#memory-curator), [session-handoff](#session-handoff), [research-driven-development](#research-driven-development), [project-init](#project-init) |
@@ -71,6 +74,9 @@ graph TD
   subgraph Design ["Design & planning"]
     BR["brainstorming"]
     STR["stress-test"]
+    GWD["grill-with-docs"]
+    GR["grilling"]
+    DM["domain-modeling"]
     WP["writing-plans"]
   end
   subgraph Execution
@@ -151,6 +157,22 @@ Socratic design exploration. Asks structured questions to surface requirements, 
 **Trigger:** When a design or plan needs adversarial scrutiny. Also triggers on "grill me", "poke holes", "challenge this design".
 
 Interrogates every branch of the decision tree, proposing a recommended answer for each and requiring the user to explicitly agree or push back rather than rubber-stamping the whole set. Tracks branch resolution progress, writes findings inline (Mode A) or to a standalone report (Mode B), and runs a reflexion self-review before closing. Typically runs between brainstorming and writing-plans.
+
+### grill-with-docs
+
+**Human-invoked only.** A relentless interview that sharpens a plan or design and writes the docs as it goes. It runs `grilling` for the questions and `domain-modeling` for the glossary and ADRs. When there's something to build at the end, `brainstorming` or `writing-plans` takes over.
+
+### grilling
+
+**Trigger:** When you want to be interviewed until a plan, decision, or idea is fully thought through, or when `grill-with-docs` runs. To attack a design that's already finished, use `stress-test`.
+
+Works through your open decisions in rounds: each round asks every question that can be answered now, numbered, with a recommended answer. Facts are the agent's job to look up; decisions are yours. A skipped question stays open. Settled decisions are recorded on a bead.
+
+### domain-modeling
+
+**Trigger:** When settling what a project's terms mean, or writing or editing its glossary or an ADR.
+
+Challenges vague or conflicting terms, tests them against concrete scenarios and the code, and updates the glossary the moment a term settles. Uses the glossary and ADR directory the project already has (`GLOSSARY.md`, `CONTEXT.md`, `docs/adr/`), and falls back to `GLOSSARY.md` and `docs/decisions/`. Offers an ADR only for decisions that are hard to reverse, surprising, and a real trade-off.
 
 ### writing-plans
 
@@ -280,6 +302,8 @@ graph TD
   US --> RDD["research-driven-development"]
   US --> WD["write-documentation"]
   B -.-> ST["stress-test"]
+  GWD["grill-with-docs<br/>(human-invoked)"] --> GR["grilling"]
+  GWD --> DM["domain-modeling"]
   B --> WP["writing-plans"]
   WP --> SDD["subagent-driven-development"]
   WP --> EP["executing-plans"]

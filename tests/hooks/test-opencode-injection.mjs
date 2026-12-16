@@ -49,6 +49,7 @@ console.log("PASS: anti-fork guard — no selection policy in plugin source")
 // optionally a hooks/session-start stub that echoes a canned composer payload.
 const stubPayload = [
   "<EXTREMELY_IMPORTANT>",
+  "You have beads-superpowers.",
   "stub bootstrap body",
   "</EXTREMELY_IMPORTANT>",
   "",

@@ -84,6 +84,9 @@ The agent checks for relevant skills before any task - these are mandatory workf
 |-------|-------------|
 | `brainstorming` | Socratic design session before any code - produces an approved spec |
 | `stress-test` | Adversarial interrogation of designs and plans, with recommended answers |
+| `grill-with-docs` | Interviews you round by round and writes the glossary and ADRs as you decide (you invoke it) |
+| `grilling` | The interview itself - works through every open decision, each with a recommended answer |
+| `domain-modeling` | Pins down what your project's terms mean and keeps the glossary and ADRs current |
 | `writing-plans` | Bite-sized task plans - every task tracked as a `bd` bead |
 
 ### Execution
@@ -286,7 +289,7 @@ Contributions are welcome - see [`CONTRIBUTING.md`](CONTRIBUTING.md). PRs target
 Individual skills adapted from:
 
 - **Garry Tan** - `document-release`, adapted from [garrytan/gstack](https://github.com/garrytan/gstack/tree/main/document-release)
-- **Matt Pocock** - `stress-test`, from [skills/grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md); `session-handoff`, from [skills/handoff](https://github.com/mattpocock/skills/blob/main/skills/productivity/handoff/SKILL.md)
+- **Matt Pocock** - `stress-test`, from [skills/grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md); `session-handoff`, from [skills/handoff](https://github.com/mattpocock/skills/blob/main/skills/productivity/handoff/SKILL.md); `grill-with-docs` from [skills/grill-with-docs](https://github.com/mattpocock/skills/blob/main/skills/engineering/grill-with-docs/SKILL.md), `grilling` from [skills/grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md), `domain-modeling` from [skills/domain-modeling](https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/SKILL.md) (MIT)
 - **Ivan Neustroev ("Anbeeld")** - the writing system behind `write-documentation`, adapted from [WRITING.md](https://github.com/Anbeeld/WRITING.md) (MIT)
 
 ## License

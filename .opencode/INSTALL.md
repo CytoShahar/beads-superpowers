@@ -146,8 +146,8 @@ package name, not a local directory.
 See skills/using-superpowers/references/opencode-tools.md — note this plugin
 tracks ALL tasks with the bd (beads) CLI, not the todo tools. V2 renamed
 `task` → `subagent` (agent name in `agent`, continue with `sessionID`),
-`apply_patch` → `patch`, and `bash` → `shell`, and has no todo tool at all
-(beads replaces it on both flavors).
+`apply_patch` → `patch`, and `bash` → `shell`, and hides
+`todowrite` behind `experimental.todo` (beads replaces it on both flavors).
 
 ## Getting Help
 

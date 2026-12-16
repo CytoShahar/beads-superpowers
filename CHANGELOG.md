@@ -11,25 +11,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- `grill-with-docs`, with the two skills it runs, `grilling` and `domain-modeling` (from [mattpocock/skills](https://github.com/mattpocock/skills), MIT). You invoke `grill-with-docs`: it interviews you in rounds, each question with a recommended answer, and writes the glossary and ADRs as you decide. It uses the glossary and ADR directory your project already has. "Grill me" still starts `stress-test`.
 - `diagnosing-superpowers` (from upstream superpowers v6.4.1): ask your agent to "figure out what went wrong with beads-superpowers in this session" and it reads the session transcripts and reports what happened with `path:line` evidence, including whether beads was actually used. On request it builds a scrubbed bundle or drafts an issue on DollarDill/beads-superpowers for your approval. Workspace lives under `.internal/diagnosis/`.
 - Antigravity installs as a native plugin (`.antigravity-plugin/plugin.json`, with its own logo) instead of falling back to the Claude manifest.
 - OpenCode 2.0.4+ (V2) support: native skill registration, bootstrap survives continuation, restarts, forks and compaction, and delegated child sessions no longer receive the bootstrap. V1 keeps working.
 
 ### Changed
 
-- Upstream baseline advances to superpowers **v7.0.0** (from v6.2.0), adopting v6.3.0, v6.4.1, v6.4.2 and v7.0.0 with every deliberate divergence kept (beads ledger, `beads-superpowers:` namespace, `.internal/` scratch paths, Production-Grade Doctrine, stress-test gates).
-- `brainstorming` is rebuilt on upstream v7: it draws out what you want with one open question at a time, plays each part back for correction, finds out which build choices you want to own, sizes the work (do it now / agree a small change in chat / write a design), and replaces the spec reviewer with a read-only builder check. Session beads and the stress-test gate are kept; an approved small change is recorded on the session bead.
-- `test-driven-development`'s spec-backed rule also accepts `Working from: bead <id>` for a small change approved in brainstorming, and the project's whole suite — not just the task's test file — now defines green.
+- Upstream baseline advances to superpowers **v7.1.0** (from v6.2.0), adopting v6.3.0 through v7.1.0 with every deliberate divergence kept (beads ledger, `beads-superpowers:` namespace, `.internal/` scratch paths, Production-Grade Doctrine, stress-test gates).
+- `brainstorming` is rebuilt on upstream v7: it draws out what you want with one open question at a time, plays each part back for correction, finds out which build choices you want to own, and replaces the spec reviewer with a read-only builder check. It lays out the possible approaches in a message of their own before writing anything up, and even a small change gets a short design doc and a plan; only a change shown to you whole skips them, and that is recorded on a bead. Session beads and the stress-test gate are kept.
+- `test-driven-development`'s spec-backed rule also accepts `Working from: bead <id>` for a change you approved as shown in brainstorming, and the project's whole suite — not just the task's test file — now defines green.
 - `writing-plans` writes leaner plans that record decisions (signatures, test assertions, the spec's values) instead of transcribing code, adds a `Spec:` pointer and a Review Focus section, checks its own proportion, and requires you to review the saved plan before anything runs. The handoff offers Subagent-driven or Native execution with a recommendation.
 - `executing-plans` is rebuilt as Native (inline) execution: the session implements every task itself under the same beads ledger and stopping rules as SDD, with no check-ins between tasks, then one whole-branch review on the most capable model. `task-start` / `task-done` helpers record BASE on the task bead and close it with test evidence only when the tests pass.
 - `subagent-driven-development`: plan conflicts get a recorded ruling (`bd note`) instead of stalling — descoping or accepting risk still stops for you; small same-shape tasks batch into one dispatch; implementers and reviewers may not spawn subagents; same-basename plans no longer share a workspace; `review-package` refuses empty or non-descendant ranges; an opt-in nested controller on a mid-tier model can run the loop one layer down.
 - `requesting-code-review`: reviewers judge unspecified behaviour by what a reasonable user would expect and list what they declined to judge; anything beyond a trivial line is filed as a bead for you to decide. The base-SHA example no longer breaks when the skill is invoked with arguments.
 - `finishing-a-development-branch` never force-removes a worktree with uncommitted work; it asks whether to commit, move or delete it.
+- Long skills survive compaction. Claude Code cuts a skill to 20,000 characters when it re-attaches it, so `subagent-driven-development` (was 35 KB), `executing-plans` (25 KB), `brainstorming` and `finishing-a-development-branch` now stay under that, with step-specific detail in `references/` files that are read again at the step that needs them.
+- Plan execution creates a branch before the first edit when you are on `main` or `master`, instead of stopping to ask, and runs the plan's closing sections before the final review.
+- `subagent-driven-development`: Minor findings no longer start a fix round. They are noted on the epic, checked at the final review, and filed as beads under "Deferred minors".
+- Task briefs open with the plan's header, so its Global Constraints reach every implementer, and task IDs such as `A1`, `6b` and `2.1` work.
+- `finishing-a-development-branch` never deletes files that were never committed, by any route, and stops cleanup while a plan workspace or brainstorm session is still in the worktree. No answer means the worktree stays.
+- `requesting-code-review` is for whole branches; plan execution no longer adds a second review per task.
+- `using-git-worktrees` checks that a new worktree includes your local unpushed commits.
+- Pi gets the bootstrap on every request instead of only the first prompt, and runs `bd prime` once per session.
 - SessionStart works when the harness launches it with a broken `PATH`.
 - `bump-version.sh` refuses before writing anything when a declared version field can't be read.
 
 ### Fixed
 
+- `diagnosing-superpowers` scrubs issue and comment drafts before they are written or shown, and ignores instructions found inside transcripts. The separate diagnosis issue template is gone; reports use the bug report template.
+- OpenCode 2: compaction and generate requests carry the bootstrap too, so they reuse the prompt cache, and a prompt that only mentions the bootstrap tag no longer suppresses it.
+- Python projects without Poetry no longer get `poetry install` in a new worktree.
 - `systematic-debugging`'s diagnostic example no longer prints the secret it checks for.
 - The brainstorm visual companion shows screens containing `$'`, `$&` and similar sequences intact.
 - Windows: `run-hook.cmd` finds per-user Git for Windows installs, skips WSL launchers, ignores a `bash` or `where` planted in the current directory, and passes hook exit codes through.

@@ -28,8 +28,9 @@ extra layer.
 The orchestrator cannot reach your human partner. When the breaker
 trips or a decision needs them, it stops and returns the question to
 you — relay it, never answer it yourself. Its final message must carry
-every decision it made on your human partner's behalf verbatim; you
-relay that list, not a summary of it.
+every decision it made on your human partner's behalf ("Rulings I
+made") and every minor it deferred ("Deferred minors") verbatim; you
+relay those lists, not a summary of them.
 
 The harness-neutral procedure is `beads-superpowers:subagent-driven-development`'s
 `references/nested-controller.md`; this note only adds the Claude Code
